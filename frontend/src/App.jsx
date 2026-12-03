@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 
 const TABS = [
@@ -9,12 +9,87 @@ const TABS = [
   { id: "tips", label: "Action Plan" },
 ];
 
+const AMBIENT_DOTS = [
+  { top: "14%", left: "12%", size: "h-1.5 w-1.5", dur: "8s", delay: "0s" },
+  { top: "24%", left: "82%", size: "h-2 w-2", dur: "11s", delay: "1.2s" },
+  { top: "48%", left: "22%", size: "h-1 w-1", dur: "9.5s", delay: "2.4s" },
+  { top: "62%", left: "76%", size: "h-1.5 w-1.5", dur: "10.5s", delay: "0.7s" },
+  { top: "78%", left: "34%", size: "h-2 w-2", dur: "12s", delay: "1.9s" },
+  { top: "86%", left: "88%", size: "h-1 w-1", dur: "8.8s", delay: "3s" },
+];
+
+function LiveAnimatedBackground({ pointer, scrollY, motionEnabled }) {
+  const parallaxX = motionEnabled ? (pointer.x - 50) * 0.25 : 0;
+  const parallaxY = motionEnabled ? (pointer.y - 50) * 0.25 - scrollY * 0.04 : 0;
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+      {/* Base Deep Navy Gradient */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#050b1a] via-[#081228] to-[#050a16]" />
+
+      {/* Subtle Tech Grid */}
+      <div
+        className="absolute inset-0 navy-grid-bg opacity-70 transition-transform duration-300 ease-out"
+        style={{
+          transform: motionEnabled
+            ? `translate3d(${parallaxX * 0.2}px, ${-(scrollY * 0.06) % 36}px, 0)`
+            : "none",
+        }}
+      />
+
+      {/* Interactive Pointer / Touch Spotlight */}
+      <div
+        className="absolute h-[28rem] w-[28rem] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl transition-all duration-500 ease-out"
+        style={{
+          left: `${pointer.x}%`,
+          top: `${pointer.y}%`,
+          opacity: motionEnabled ? 0.34 : 0.14,
+          background:
+            "radial-gradient(circle, rgba(56,189,248,0.35) 0%, rgba(37,99,235,0.16) 45%, transparent 72%)",
+        }}
+      />
+
+      {/* Animated Aurora Orbs */}
+      <div
+        className="absolute -top-24 -left-24 h-80 w-80 rounded-full bg-blue-600/20 blur-3xl live-orb-a"
+        style={{
+          transform: motionEnabled ? `translate3d(${parallaxX}px, ${parallaxY}px, 0)` : "none",
+        }}
+      />
+      <div
+        className="absolute top-1/3 -right-24 h-96 w-96 rounded-full bg-sky-500/15 blur-3xl live-orb-b"
+        style={{
+          transform: motionEnabled
+            ? `translate3d(${-parallaxX * 0.8}px, ${parallaxY * 0.7}px, 0)`
+            : "none",
+        }}
+      />
+      <div className="absolute -bottom-28 left-1/3 h-80 w-80 rounded-full bg-indigo-600/20 blur-3xl live-orb-c" />
+
+      {/* Drifting Ambient Dots */}
+      {motionEnabled &&
+        AMBIENT_DOTS.map((dot, idx) => (
+          <span
+            key={idx}
+            style={{
+              top: dot.top,
+              left: dot.left,
+              "--dur": dot.dur,
+              "--delay": dot.delay,
+            }}
+            className={`absolute rounded-full bg-sky-300/60 blur-[0.5px] live-particle ${dot.size}`}
+          />
+        ))}
+    </div>
+  );
+}
+
 function SectionCard({ title, subtitle, items, accentClass, badgeClass, dotClass }) {
   const safeItems = Array.isArray(items) && items.length > 0 ? items : ["No specific items returned."];
 
   return (
     <div
-      className={`bg-[#0b152d]/95 p-5 sm:p-6 rounded-2xl shadow-lg border border-blue-900/60 border-t-4 ${accentClass}`}
+      className={`bg-[#0b152d]/85 backdrop-blur-md p-5 sm:p-6 rounded-2xl shadow-lg border border-blue-800/50 border-t-4 ${accentClass}`}
     >
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
@@ -47,6 +122,24 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("all");
   const [copiedKey, setCopiedKey] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [motionEnabled, setMotionEnabled] = useState(true);
+  const [pointer, setPointer] = useState({ x: 50, y: 30 });
+  const [scrollY, setScrollY] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => setScrollY(window.scrollY || 0);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const updatePointerFromClient = (clientX, clientY) => {
+    if (!motionEnabled) return;
+    const width = window.innerWidth || 1;
+    const height = window.innerHeight || 1;
+    const x = Math.max(5, Math.min(95, (clientX / width) * 100));
+    const y = Math.max(5, Math.min(95, (clientY / height) * 100));
+    setPointer({ x, y });
+  };
 
   const handleFileChange = (e) => {
     const selected = e.target.files?.[0];
@@ -211,12 +304,25 @@ export default function App() {
   };
 
   return (
-    <div id="home-top" className="min-h-screen flex flex-col bg-gradient-to-b from-[#060d1f] via-[#091329] to-[#060c1a] text-slate-100">
+    <div
+      id="home-top"
+      onPointerMove={(e) => updatePointerFromClient(e.clientX, e.clientY)}
+      onTouchMove={(e) => {
+        const touch = e.touches?.[0];
+        if (touch) updatePointerFromClient(touch.clientX, touch.clientY);
+      }}
+      className="relative min-h-screen flex flex-col text-slate-100"
+    >
+      <LiveAnimatedBackground
+        pointer={pointer}
+        scrollY={scrollY}
+        motionEnabled={motionEnabled}
+      />
+
       {/* Deep Navy Sticky Header with Upper-Corner 3-Line Menu Button */}
-      <header className="bg-[#060d1f]/95 backdrop-blur border-b border-blue-900/60 sticky top-0 z-30">
+      <header className="bg-[#060d1f]/85 backdrop-blur-md border-b border-blue-900/60 sticky top-0 z-30">
         <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            {/* Upper-corner 3-line menu button */}
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
@@ -256,20 +362,30 @@ export default function App() {
             </div>
           </div>
 
-          {result && (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleReset}
-              className="text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[#101f42] hover:bg-[#172b59] border border-blue-700/50 text-sky-200 transition cursor-pointer"
+              onClick={() => setMotionEnabled((prev) => !prev)}
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#0b152d] hover:bg-[#102045] border border-blue-800/70 text-sky-300 transition cursor-pointer"
             >
-              New Check
+              {motionEnabled ? "Live BG: On" : "Live BG: Off"}
             </button>
-          )}
+
+            {result && (
+              <button
+                type="button"
+                onClick={handleReset}
+                className="text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[#101f42] hover:bg-[#172b59] border border-blue-700/50 text-sky-200 transition cursor-pointer"
+              >
+                New Check
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Dropdown / Drawer Menu */}
         {menuOpen && (
-          <div className="border-t border-blue-900/70 bg-[#081126] px-4 py-3 animate-fade-in">
+          <div className="border-t border-blue-900/70 bg-[#081126]/95 backdrop-blur-md px-4 py-3 animate-fade-in">
             <nav className="max-w-5xl mx-auto flex flex-col sm:flex-row sm:flex-wrap gap-2">
               <button
                 type="button"
@@ -325,18 +441,18 @@ export default function App() {
         )}
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
+      <main className="relative z-10 flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
         <form
           id="upload-form"
           onSubmit={handleAnalyze}
-          className="bg-[#0b152d]/95 p-5 sm:p-7 rounded-2xl shadow-xl border border-blue-900/60 space-y-5 scroll-mt-20"
+          className="bg-[#0b152d]/85 backdrop-blur-md p-5 sm:p-7 rounded-2xl shadow-xl border border-blue-800/50 space-y-5 scroll-mt-20"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
               <label className="block text-sm font-semibold text-slate-200 mb-2">
                 1. Upload Resume (PDF)
               </label>
-              <label className="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-blue-800/80 hover:border-sky-400 bg-[#081022]/80 hover:bg-[#0e1c3b] rounded-xl cursor-pointer transition px-4 text-center">
+              <label className="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-blue-700/70 hover:border-sky-400 bg-[#081022]/75 hover:bg-[#0e1c3b]/90 rounded-xl cursor-pointer transition px-4 text-center">
                 <span className="text-xs font-semibold uppercase tracking-wide text-sky-400 mb-1">
                   {fileName ? "Selected File" : "Choose PDF"}
                 </span>
@@ -366,13 +482,13 @@ export default function App() {
                 value={jobDescription}
                 onChange={(e) => setJobDescription(e.target.value)}
                 placeholder="Paste role requirements, skills, or JD for tailored matching..."
-                className="w-full h-36 p-3.5 text-sm rounded-xl border border-blue-800/80 bg-[#081022]/80 text-slate-100 placeholder:text-slate-500 focus:bg-[#091329] focus:outline-none focus:ring-2 focus:ring-sky-400/60 focus:border-sky-400 resize-none"
+                className="w-full h-36 p-3.5 text-sm rounded-xl border border-blue-800/70 bg-[#081022]/75 text-slate-100 placeholder:text-slate-500 focus:bg-[#091329] focus:outline-none focus:ring-2 focus:ring-sky-400/60 focus:border-sky-400 resize-none"
               />
             </div>
           </div>
 
           {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-rose-950/70 border border-rose-500/40 text-sm text-rose-200">
+            <div className="p-3.5 rounded-xl bg-rose-950/75 border border-rose-500/40 text-sm text-rose-200">
               {errorMsg}
             </div>
           )}
@@ -391,7 +507,7 @@ export default function App() {
         {result && (
           <section id="results-section" className="space-y-6 animate-fade-in scroll-mt-20">
             {/* Score + Quick Actions */}
-            <div className="bg-[#0b152d]/95 p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-900/60 space-y-4">
+            <div className="bg-[#0b152d]/85 backdrop-blur-md p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-800/50 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -442,7 +558,7 @@ export default function App() {
             {(activeTab === "all" || activeTab === "roles") && recommendedRoles.length > 0 && (
               <div
                 id="recommended-roles-section"
-                className="bg-[#0b152d]/95 p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-900/60 space-y-4 scroll-mt-20"
+                className="bg-[#0b152d]/85 backdrop-blur-md p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-800/50 space-y-4 scroll-mt-20"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -462,7 +578,7 @@ export default function App() {
                     return (
                       <div
                         key={idx}
-                        className="bg-[#081022]/90 p-4 rounded-xl border border-blue-800/60 flex flex-col justify-between gap-3"
+                        className="bg-[#081022]/85 p-4 rounded-xl border border-blue-800/60 flex flex-col justify-between gap-3"
                       >
                         <div className="space-y-1.5">
                           <div className="flex items-start justify-between gap-2">
@@ -501,7 +617,7 @@ export default function App() {
 
             {/* Interactive Keyword Chips */}
             {missingKeywords.length > 0 && (
-              <div className="bg-[#0b152d]/95 p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-900/60">
+              <div className="bg-[#0b152d]/85 backdrop-blur-md p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-800/50">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div>
                     <h3 className="text-sm font-bold text-white">Quick-Add Missing Keywords</h3>
@@ -542,7 +658,7 @@ export default function App() {
                     className={`text-xs font-semibold px-4 py-2 rounded-full whitespace-nowrap transition cursor-pointer ${
                       active
                         ? "bg-blue-600 text-white shadow-sm"
-                        : "bg-[#0b152d] text-slate-300 border border-blue-900/70 hover:bg-[#101f42]"
+                        : "bg-[#0b152d]/90 text-slate-300 border border-blue-800/60 hover:bg-[#101f42]"
                     }`}
                   >
                     {tab.label}
@@ -601,7 +717,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-blue-900/60 bg-[#060d1f] py-4 text-center text-xs text-slate-400">
+      <footer className="relative z-10 border-t border-blue-900/60 bg-[#060d1f]/85 backdrop-blur-md py-4 text-center text-xs text-slate-400">
         AI Resume Analyser • FastAPI + Gemini + Render + Vercel
       </footer>
     </div>

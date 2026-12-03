@@ -90,8 +90,19 @@
   }
 }
 
+@keyframes eclipsePulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(0.96) rotate(0deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.08) rotate(180deg);
+    opacity: 0.85;
+  }
+}
+
 .animate-fade-in {
-  animation: fadeIn 0.45s ease-out forwards;
+  animation: fadeIn 0.35s ease-out forwards;
 }
 
 .live-orb-a {
@@ -133,6 +144,10 @@
   animation: streakDrift var(--dur, 7s) ease-in-out var(--delay, 0s) infinite;
 }
 
+.solaris-ring {
+  animation: eclipsePulse 16s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .live-orb-a,
   .live-orb-b,
@@ -140,7 +155,8 @@
   .wave-layer-a,
   .wave-layer-b,
   .cyber-grid-animated,
-  .shooting-streak {
+  .shooting-streak,
+  .solaris-ring {
     animation: none;
   }
 }

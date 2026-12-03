@@ -46,6 +46,7 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState("");
   const [activeTab, setActiveTab] = useState("all");
   const [copiedKey, setCopiedKey] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const handleFileChange = (e) => {
     const selected = e.target.files?.[0];
@@ -66,6 +67,7 @@ export default function App() {
   const handleAnalyze = async (e) => {
     e.preventDefault();
     setErrorMsg("");
+    setMenuOpen(false);
 
     if (!file) {
       setErrorMsg("Please upload a PDF resume first.");
@@ -108,6 +110,21 @@ export default function App() {
     setResult(null);
     setErrorMsg("");
     setActiveTab("all");
+    setMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const scrollToSection = (elementId, tabId = null) => {
+    if (tabId && result) {
+      setActiveTab(tabId);
+    }
+    setMenuOpen(false);
+    const el = document.getElementById(elementId);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const score = useMemo(() => {
@@ -148,9 +165,10 @@ export default function App() {
     const rolesText = recommendedRoles.length
       ? recommendedRoles
           .map((r) => {
-            const skills = Array.isArray(r.matched_skills) && r.matched_skills.length
-              ? ` (Skills: ${r.matched_skills.join(", ")})`
-              : "";
+            const skills =
+              Array.isArray(r.matched_skills) && r.matched_skills.length
+                ? ` (Skills: ${r.matched_skills.join(", ")})`
+                : "";
             return `- **${r.role}**${skills}: ${r.match_reason}`;
           })
           .join("\n")
@@ -193,20 +211,48 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#060d1f] via-[#091329] to-[#060c1a] text-slate-100">
-      <header className="bg-[#060d1f]/90 backdrop-blur border-b border-blue-900/60 sticky top-0 z-20">
+    <div id="home-top" className="min-h-screen flex flex-col bg-gradient-to-b from-[#060d1f] via-[#091329] to-[#060c1a] text-slate-100">
+      {/* Deep Navy Sticky Header with Upper-Corner 3-Line Menu Button */}
+      <header className="bg-[#060d1f]/95 backdrop-blur border-b border-blue-900/60 sticky top-0 z-30">
         <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-blue-600/20 border border-blue-400/30 text-sky-300 font-bold text-sm flex items-center justify-center">
-              AI
-            </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-bold tracking-tight leading-none text-white">
-                Resume <span className="text-sky-400">Analyser</span>
-              </h1>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                ATS Score, Role Fit, Keyword Gap &amp; Actionable Edits
-              </p>
+          <div className="flex items-center gap-3">
+            {/* Upper-corner 3-line menu button */}
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-label="Toggle home menu"
+              aria-expanded={menuOpen}
+              className="h-10 w-10 rounded-xl bg-[#0b152d] hover:bg-[#102045] border border-blue-800/70 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+            >
+              <span
+                className={`h-0.5 w-5 rounded-full bg-sky-300 transition-transform duration-200 ${
+                  menuOpen ? "translate-y-2 rotate-45" : ""
+                }`}
+              />
+              <span
+                className={`h-0.5 w-5 rounded-full bg-sky-300 transition-opacity duration-200 ${
+                  menuOpen ? "opacity-0" : "opacity-100"
+                }`}
+              />
+              <span
+                className={`h-0.5 w-5 rounded-full bg-sky-300 transition-transform duration-200 ${
+                  menuOpen ? "-translate-y-2 -rotate-45" : ""
+                }`}
+              />
+            </button>
+
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-blue-600/20 border border-blue-400/30 text-sky-300 font-bold text-sm flex items-center justify-center">
+                AI
+              </div>
+              <div>
+                <h1 className="text-base sm:text-lg font-bold tracking-tight leading-none text-white">
+                  Resume <span className="text-sky-400">Analyser</span>
+                </h1>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  ATS Score, Role Fit, Keyword Gap &amp; Actionable Edits
+                </p>
+              </div>
             </div>
           </div>
 
@@ -220,12 +266,70 @@ export default function App() {
             </button>
           )}
         </div>
+
+        {/* Dropdown / Drawer Menu */}
+        {menuOpen && (
+          <div className="border-t border-blue-900/70 bg-[#081126] px-4 py-3 animate-fade-in">
+            <nav className="max-w-5xl mx-auto flex flex-col sm:flex-row sm:flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => scrollToSection("home-top", "all")}
+                className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-sky-200 transition cursor-pointer"
+              >
+                Home
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("upload-form")}
+                className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-slate-200 transition cursor-pointer"
+              >
+                Upload &amp; Analyze
+              </button>
+              {result && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection("results-section", "all")}
+                    className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-slate-200 transition cursor-pointer"
+                  >
+                    ATS Score &amp; Insights
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection("recommended-roles-section", "roles")}
+                    className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-slate-200 transition cursor-pointer"
+                  >
+                    Recommended Job Roles
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      handleDownloadReport();
+                    }}
+                    className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-400/30 text-sky-200 transition cursor-pointer"
+                  >
+                    Download .md Report
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={handleReset}
+                className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-rose-300 transition cursor-pointer"
+              >
+                Reset Form
+              </button>
+            </nav>
+          </div>
+        )}
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
         <form
+          id="upload-form"
           onSubmit={handleAnalyze}
-          className="bg-[#0b152d]/95 p-5 sm:p-7 rounded-2xl shadow-xl border border-blue-900/60 space-y-5"
+          className="bg-[#0b152d]/95 p-5 sm:p-7 rounded-2xl shadow-xl border border-blue-900/60 space-y-5 scroll-mt-20"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
@@ -285,7 +389,7 @@ export default function App() {
         </form>
 
         {result && (
-          <section className="space-y-6 animate-fade-in">
+          <section id="results-section" className="space-y-6 animate-fade-in scroll-mt-20">
             {/* Score + Quick Actions */}
             <div className="bg-[#0b152d]/95 p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-900/60 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -336,7 +440,10 @@ export default function App() {
 
             {/* Skill-Based Recommended Job Roles Section */}
             {(activeTab === "all" || activeTab === "roles") && recommendedRoles.length > 0 && (
-              <div className="bg-[#0b152d]/95 p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-900/60 space-y-4">
+              <div
+                id="recommended-roles-section"
+                className="bg-[#0b152d]/95 p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-900/60 space-y-4 scroll-mt-20"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h3 className="text-base font-bold text-white">Recommended Job Roles</h3>

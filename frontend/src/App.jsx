@@ -8,24 +8,26 @@ const TABS = [
   { id: "tips", label: "Action Plan" },
 ];
 
-function SectionCard({ title, subtitle, items, accentClass, badgeClass }) {
+function SectionCard({ title, subtitle, items, accentClass, badgeClass, dotClass }) {
   const safeItems = Array.isArray(items) && items.length > 0 ? items : ["No specific items returned."];
 
   return (
-    <div className={`bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 border-t-4 ${accentClass}`}>
+    <div
+      className={`bg-[#0b152d]/95 p-5 sm:p-6 rounded-2xl shadow-lg border border-blue-900/60 border-t-4 ${accentClass}`}
+    >
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h3 className="text-base font-bold text-slate-900">{title}</h3>
-          {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+          <h3 className="text-base font-bold text-slate-100">{title}</h3>
+          {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
         </div>
-        <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${badgeClass}`}>
+        <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${badgeClass}`}>
           {safeItems.length}
         </span>
       </div>
-      <ul className="space-y-2.5 text-sm text-slate-700">
+      <ul className="space-y-2.5 text-sm text-slate-300">
         {safeItems.map((item, idx) => (
           <li key={idx} className="flex items-start gap-2.5 leading-relaxed">
-            <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-slate-400 shrink-0" />
+            <span className={`mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`} />
             <span>{item}</span>
           </li>
         ))}
@@ -116,21 +118,21 @@ export default function App() {
     if (score >= 80) {
       return {
         label: "Strong ATS Fit",
-        badge: "bg-emerald-100 text-emerald-800 border-emerald-200",
-        bar: "bg-emerald-500",
+        badge: "bg-sky-500/15 text-sky-300 border-sky-400/30",
+        bar: "bg-gradient-to-r from-blue-500 to-sky-400",
       };
     }
     if (score >= 55) {
       return {
         label: "Moderate Fit — Needs Polish",
-        badge: "bg-amber-100 text-amber-800 border-amber-200",
-        bar: "bg-amber-500",
+        badge: "bg-blue-500/15 text-blue-200 border-blue-400/30",
+        bar: "bg-gradient-to-r from-indigo-500 to-blue-400",
       };
     }
     return {
       label: "Low Alignment — High Upside",
-      badge: "bg-rose-100 text-rose-800 border-rose-200",
-      bar: "bg-rose-500",
+      badge: "bg-indigo-500/20 text-indigo-200 border-indigo-400/30",
+      bar: "bg-gradient-to-r from-indigo-600 to-sky-500",
     };
   }, [score]);
 
@@ -177,18 +179,21 @@ export default function App() {
   const missingKeywords = Array.isArray(result?.missing_keywords) ? result.missing_keywords : [];
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-slate-100 via-slate-50 to-white text-slate-900">
-      <header className="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-20">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#060d1f] via-[#091329] to-[#060c1a] text-slate-100">
+      {/* Deep Navy Sticky Header */}
+      <header className="bg-[#060d1f]/90 backdrop-blur border-b border-blue-900/60 sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-blue-600 text-white font-bold text-sm flex items-center justify-center shadow-xs">
+            <div className="h-9 w-9 rounded-xl bg-blue-600/20 border border-blue-400/30 text-sky-300 font-bold text-sm flex items-center justify-center">
               AI
             </div>
             <div>
-              <h1 className="text-base sm:text-lg font-bold tracking-tight leading-none">
-                Resume <span className="text-blue-600">Analyser</span>
+              <h1 className="text-base sm:text-lg font-bold tracking-tight leading-none text-white">
+                Resume <span className="text-sky-400">Analyser</span>
               </h1>
-              <p className="text-[11px] text-slate-500 mt-0.5">ATS Score, Keyword Gap &amp; Actionable Edits</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                ATS Score, Keyword Gap &amp; Actionable Edits
+              </p>
             </div>
           </div>
 
@@ -196,7 +201,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleReset}
-              className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer"
+              className="text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[#101f42] hover:bg-[#172b59] border border-blue-700/50 text-sky-200 transition cursor-pointer"
             >
               New Check
             </button>
@@ -207,21 +212,21 @@ export default function App() {
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
         <form
           onSubmit={handleAnalyze}
-          className="bg-white p-5 sm:p-7 rounded-2xl shadow-sm border border-slate-200 space-y-5"
+          className="bg-[#0b152d]/95 p-5 sm:p-7 rounded-2xl shadow-xl border border-blue-900/60 space-y-5"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label className="block text-sm font-semibold text-slate-800 mb-2">
+              <label className="block text-sm font-semibold text-slate-200 mb-2">
                 1. Upload Resume (PDF)
               </label>
-              <label className="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/40 rounded-xl cursor-pointer transition px-4 text-center">
-                <span className="text-xs font-semibold uppercase tracking-wide text-blue-600 mb-1">
+              <label className="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-blue-800/80 hover:border-sky-400 bg-[#081022]/80 hover:bg-[#0e1c3b] rounded-xl cursor-pointer transition px-4 text-center">
+                <span className="text-xs font-semibold uppercase tracking-wide text-sky-400 mb-1">
                   {fileName ? "Selected File" : "Choose PDF"}
                 </span>
-                <span className="text-sm font-medium text-slate-800 break-all line-clamp-2">
+                <span className="text-sm font-medium text-slate-200 break-all line-clamp-2">
                   {fileName || "Tap to select text or scanned PDF"}
                 </span>
-                <span className="text-xs text-slate-500 mt-1">PDF format supported</span>
+                <span className="text-xs text-slate-400 mt-1">PDF format supported</span>
                 <input
                   type="file"
                   accept=".pdf,application/pdf"
@@ -233,7 +238,7 @@ export default function App() {
 
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label htmlFor="jd" className="text-sm font-semibold text-slate-800">
+                <label htmlFor="jd" className="text-sm font-semibold text-slate-200">
                   2. Target Job Description
                 </label>
                 <span className="text-xs text-slate-400">Optional</span>
@@ -244,13 +249,13 @@ export default function App() {
                 value={jobDescription}
                 onChange={(e) => setJobDescription(e.target.value)}
                 placeholder="Paste role requirements, skills, or JD for tailored matching..."
-                className="w-full h-36 p-3.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                className="w-full h-36 p-3.5 text-sm rounded-xl border border-blue-800/80 bg-[#081022]/80 text-slate-100 placeholder:text-slate-500 focus:bg-[#091329] focus:outline-none focus:ring-2 focus:ring-sky-400/60 focus:border-sky-400 resize-none"
               />
             </div>
           </div>
 
           {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-700">
+            <div className="p-3.5 rounded-xl bg-rose-950/70 border border-rose-500/40 text-sm text-rose-200">
               {errorMsg}
             </div>
           )}
@@ -258,7 +263,7 @@ export default function App() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-xs transition cursor-pointer"
+            className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-blue-950/70 transition cursor-pointer"
           >
             {loading
               ? "Analyzing resume... (Free backend may take ~30s to wake up)"
@@ -269,27 +274,29 @@ export default function App() {
         {result && (
           <section className="space-y-6 animate-fade-in">
             {/* Score + Quick Actions */}
-            <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+            <div className="bg-[#0b152d]/95 p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-900/60 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-bold text-slate-900">ATS Compatibility Score</h2>
-                    <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${scoreMeta.badge}`}>
+                    <h2 className="text-lg font-bold text-white">ATS Compatibility Score</h2>
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${scoreMeta.badge}`}
+                    >
                       {scoreMeta.label}
                     </span>
                   </div>
-                  <p className="text-sm text-slate-600 mt-1">
+                  <p className="text-sm text-slate-400 mt-1">
                     {fileName ? `Evaluated: ${fileName}` : "Resume evaluation complete."}
                   </p>
                 </div>
 
                 <div className="flex items-baseline gap-1 self-start sm:self-auto">
-                  <span className="text-4xl font-extrabold text-slate-900">{score}</span>
-                  <span className="text-sm font-semibold text-slate-500">/100</span>
+                  <span className="text-4xl font-extrabold text-sky-400">{score}</span>
+                  <span className="text-sm font-semibold text-slate-400">/100</span>
                 </div>
               </div>
 
-              <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div className="w-full h-2.5 bg-[#060d1f] border border-blue-900/50 rounded-full overflow-hidden">
                 <div
                   className={`h-full ${scoreMeta.bar} transition-all duration-500`}
                   style={{ width: `${score}%` }}
@@ -300,14 +307,14 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => copyText(buildReportText(), "full-report")}
-                  className="text-xs font-semibold px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer"
+                  className="text-xs font-semibold px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition cursor-pointer"
                 >
                   {copiedKey === "full-report" ? "Copied Report!" : "Copy Full Report"}
                 </button>
                 <button
                   type="button"
                   onClick={handleDownloadReport}
-                  className="text-xs font-semibold px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer"
+                  className="text-xs font-semibold px-3.5 py-2 rounded-lg border border-blue-700/60 bg-[#101f42] hover:bg-[#172b59] text-slate-200 transition cursor-pointer"
                 >
                   Download .md Report
                 </button>
@@ -316,16 +323,16 @@ export default function App() {
 
             {/* Interactive Keyword Chips */}
             {missingKeywords.length > 0 && (
-              <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+              <div className="bg-[#0b152d]/95 p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-900/60">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900">Quick-Add Missing Keywords</h3>
-                    <p className="text-xs text-slate-500">Tap any keyword chip to copy it</p>
+                    <h3 className="text-sm font-bold text-white">Quick-Add Missing Keywords</h3>
+                    <p className="text-xs text-slate-400">Tap any keyword chip to copy it</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => copyText(missingKeywords.join(", "), "all-keywords")}
-                    className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                    className="text-xs font-semibold text-sky-400 hover:text-sky-300 cursor-pointer"
                   >
                     {copiedKey === "all-keywords" ? "Copied all!" : "Copy all"}
                   </button>
@@ -336,7 +343,7 @@ export default function App() {
                       key={i}
                       type="button"
                       onClick={() => copyText(kw, `kw-${i}`)}
-                      className="text-xs font-medium px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
+                      className="text-xs font-medium px-3 py-1.5 rounded-full bg-[#102045] text-sky-200 border border-blue-700/50 hover:bg-[#172c5e] transition cursor-pointer"
                     >
                       {copiedKey === `kw-${i}` ? `Copied: ${kw}` : `+ ${kw}`}
                     </button>
@@ -356,8 +363,8 @@ export default function App() {
                     onClick={() => setActiveTab(tab.id)}
                     className={`text-xs font-semibold px-4 py-2 rounded-full whitespace-nowrap transition cursor-pointer ${
                       active
-                        ? "bg-blue-600 text-white shadow-xs"
-                        : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+                        ? "bg-blue-600 text-white shadow-sm"
+                        : "bg-[#0b152d] text-slate-300 border border-blue-900/70 hover:bg-[#101f42]"
                     }`}
                   >
                     {tab.label}
@@ -373,8 +380,9 @@ export default function App() {
                   title="Strengths"
                   subtitle="What already works well"
                   items={result.strengths}
-                  accentClass="border-t-emerald-500"
-                  badgeClass="bg-emerald-100 text-emerald-800"
+                  accentClass="border-t-sky-400"
+                  badgeClass="bg-sky-500/15 text-sky-300 border-sky-400/30"
+                  dotClass="bg-sky-400"
                 />
               )}
 
@@ -383,8 +391,9 @@ export default function App() {
                   title="Weaknesses & Gaps"
                   subtitle="Areas that can hurt screening"
                   items={result.weaknesses}
-                  accentClass="border-t-amber-500"
-                  badgeClass="bg-amber-100 text-amber-800"
+                  accentClass="border-t-indigo-400"
+                  badgeClass="bg-indigo-500/15 text-indigo-200 border-indigo-400/30"
+                  dotClass="bg-indigo-400"
                 />
               )}
 
@@ -393,8 +402,9 @@ export default function App() {
                   title="Missing Keywords"
                   subtitle="Terms to weave in naturally"
                   items={result.missing_keywords}
-                  accentClass="border-t-rose-500"
-                  badgeClass="bg-rose-100 text-rose-800"
+                  accentClass="border-t-blue-500"
+                  badgeClass="bg-blue-500/15 text-blue-200 border-blue-400/30"
+                  dotClass="bg-blue-400"
                 />
               )}
 
@@ -403,8 +413,9 @@ export default function App() {
                   title="Actionable Improvement Tips"
                   subtitle="Concrete edits for your next draft"
                   items={result.improvement_tips}
-                  accentClass="border-t-blue-500"
-                  badgeClass="bg-blue-100 text-blue-800"
+                  accentClass="border-t-cyan-400"
+                  badgeClass="bg-cyan-500/15 text-cyan-200 border-cyan-400/30"
+                  dotClass="bg-cyan-400"
                 />
               )}
             </div>
@@ -412,7 +423,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
+      <footer className="border-t border-blue-900/60 bg-[#060d1f] py-4 text-center text-xs text-slate-400">
         AI Resume Analyser • FastAPI + Gemini + Render + Vercel
       </footer>
     </div>

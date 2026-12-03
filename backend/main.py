@@ -49,6 +49,25 @@ class ResumeAnalysis(BaseModel):
     recommended_roles: list[RecommendedRole]
 
 
+class ResumeBuilderRequest(BaseModel):
+    full_name: str
+    target_role: str
+    email: str = ""
+    phone: str = ""
+    location: str = ""
+    experience_level: str = "Fresher / Early Career"
+    raw_notes: str = ""
+
+
+class GeneratedResumeDraft(BaseModel):
+    headline: str
+    ai_summary: str
+    suggested_skills: list[str]
+    experience_bullets: list[str]
+    project_highlights: list[str]
+    education_summary: str
+
+
 def extract_text_from_pdf(pdf_bytes: bytes) -> str:
     try:
         doc = fitz.open(stream=pdf_bytes, filetype="pdf")
@@ -91,6 +110,28 @@ Evaluate clearly and practically:
   * role: job title
   * match_reason: concise explanation of why the candidate's skills fit this role
   * matched_skills: specific skills or tools from the resume that support this recommendation
+"""
+
+
+def build_resume_generator_prompt(payload: ResumeBuilderRequest) -> str:
+    return f"""
+You are an expert ATS resume writer and career coach.
+Generate a strong, practical, recruiter-ready resume draft based on the candidate details below.
+
+Candidate Name: {payload.full_name.strip()}
+Target Role: {payload.target_role.strip()}
+Experience Level: {payload.experience_level.strip()}
+Location: {payload.location.strip() or "India"}
+Notes / Background / Projects / Skills:
+{payload.raw_notes.strip() or "No extra notes provided; create strong role-appropriate starter content."}
+
+Return structured fields:
+- headline: crisp 1-line professional title/headline for the target role.
+- ai_summary: 2-4 sentence tailored professional summary highlighting strengths, tools, and value.
+- suggested_skills: 8 to 12 high-value technical and soft skills relevant to the target role.
+- experience_bullets: 4 to 6 strong, action-verb-led experience or internship bullet points.
+- project_highlights: 2 to 3 concise project bullet points showing practical execution.
+- education_summary: clean 1-2 line education placeholder or summary line.
 """
 
 
@@ -149,3 +190,36 @@ async def analyze_resume(
         return ResumeAnalysis.model_validate(json.loads(raw_text))
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Failed to parse structured analysis from AI.") from exc
+
+
+@app.post("/generate-resume", response_model=GeneratedResumeDraft)
+async def generate_resume(payload: ResumeBuilderRequest):
+    if not payload.full_name.strip() or not payload.target_role.strip():
+        raise HTTPException(status_code=400, detail="Full name and target role are required.")
+
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+    try:
+        response = client.models.generate_content(
+            model=model_name,
+            contents=build_resume_generator_prompt(payload),
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=GeneratedResumeDraft,
+                temperature=0.35,
+            ),
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"AI service error: {str(exc)}") from exc
+
+    try:
+        if response.parsed is not None:
+            parsed = response.parsed
+            if isinstance(parsed, GeneratedResumeDraft):
+                return parsed
+            return GeneratedResumeDraft.model_validate(parsed)
+
+        raw_text = (response.text or "").strip()
+        return GeneratedResumeDraft.model_validate(json.loads(raw_text))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Failed to parse generated resume draft.") from exc

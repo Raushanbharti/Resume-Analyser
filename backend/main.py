@@ -1,66 +1,129 @@
+import json
 import os
 import fitz  # PyMuPDF
-from fastapi import FastAPI, UploadFile, File, Form
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
-from dotenv import load_dotenv
+from google.genai import types
+from pydantic import BaseModel
 
 load_dotenv()
 
-app = FastAPI()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+if not GEMINI_API_KEY:
+    raise RuntimeError("GEMINI_API_KEY environment variable is missing.")
 
-# Frontend (Vercel) se requests allow karne ke liye CORS
+app = FastAPI(title="AI Resume Analyser API")
+
+# Production mein ALLOWED_ORIGINS mein apna Vercel URL daalein (comma-separated allowed)
+allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "*")
+allowed_origins = (
+    ["*"]
+    if allowed_origins_env.strip() == "*"
+    else [origin.strip() for origin in allowed_origins_env.split(",") if origin.strip()]
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Production mein apna Vercel URL daalein
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+client = genai.Client(api_key=GEMINI_API_KEY)
 
-def extract_text_from_pdf(pdf_bytes):
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    text = ""
+
+class ResumeAnalysis(BaseModel):
+    ats_score: int
+    strengths: list[str]
+    weaknesses: list[str]
+    missing_keywords: list[str]
+    improvement_tips: list[str]
+
+
+def extract_text_from_pdf(pdf_bytes: bytes) -> str:
+    try:
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Invalid or corrupted PDF file.") from exc
+
+    pages_text = []
     for page in doc:
-        text += page.get_text()
-    return text
+        page_text = page.get_text("text").strip()
+        if page_text:
+            pages_text.append(page_text)
+    doc.close()
+    return "\n\n".join(pages_text)
+
 
 @app.get("/")
-def home():
-    return {"status": "AI Resume Analyser Backend is Running"}
+def health_check():
+    return {"status": "ok", "message": "AI Resume Analyser Backend is running"}
 
-@app.post("/analyze")
+
+@app.post("/analyze", response_model=ResumeAnalysis)
 async def analyze_resume(
     file: UploadFile = File(...),
-    job_description: str = Form("")
+    job_description: str = Form(""),
 ):
+    filename = (file.filename or "").lower()
+    if file.content_type not in ("application/pdf", "application/octet-stream") and not filename.endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files are supported.")
+
     pdf_bytes = await file.read()
+    if not pdf_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded PDF file is empty.")
+
     resume_text = extract_text_from_pdf(pdf_bytes)
+    if not resume_text.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Could not extract text from PDF. Please upload a text-based PDF resume.",
+        )
+
+    jd_text = job_description.strip() or "General Software / Tech Role"
 
     prompt = f"""
-    Act as an expert ATS (Applicant Tracking System) and Technical Recruiter.
-    Analyze the following resume against the provided job description (if any).
-    
-    Resume Text:
-    {resume_text}
-    
-    Job Description:
-    {job_description if job_description else "General Software/Tech Role"}
-    
-    Provide output strictly in JSON format with these keys:
-    - "ats_score": integer (0-100)
-    - "strengths": list of strings
-    - "weaknesses": list of strings
-    - "missing_keywords": list of strings
-    - "improvement_tips": list of actionable strings
-    """
+You are an experienced ATS (Applicant Tracking System) evaluator and technical recruiter.
+Analyze the candidate's resume against the target role / job description.
 
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt,
-        config={"response_mime_type": "application/json"}
-    )
+Job Description / Target Role:
+{jd_text}
 
-    return {"analysis": response.text}
+Resume Text:
+{resume_text[:25000]}
+
+Evaluate clearly and practically:
+- ats_score: integer from 0 to 100 reflecting alignment, clarity, impact, and keywords.
+- strengths: concrete strong points in the resume.
+- weaknesses: gaps, vague phrasing, missing metrics, or formatting/clarity issues.
+- missing_keywords: important skills, tools, or role terms missing or under-represented for the target role.
+- improvement_tips: specific, actionable edits the candidate can make right now.
+"""
+
+    try:
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=ResumeAnalysis,
+                temperature=0.2,
+            ),
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"AI service error: {str(exc)}") from exc
+
+    try:
+        if response.parsed is not None:
+            parsed = response.parsed
+            if isinstance(parsed, ResumeAnalysis):
+                return parsed
+            return ResumeAnalysis.model_validate(parsed)
+
+        raw_text = (response.text or "").strip()
+        return ResumeAnalysis.model_validate(json.loads(raw_text))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Failed to parse structured analysis from AI.") from exc

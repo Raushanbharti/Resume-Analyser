@@ -18,6 +18,12 @@ const BG_THEMES = [
   { id: "solaris-eclipse", label: "Solaris Eclipse" },
 ];
 
+const RESUME_TEMPLATES = [
+  { id: "modern-executive", label: "Modern Executive" },
+  { id: "clean-ats", label: "Clean ATS Minimal" },
+  { id: "tech-accent", label: "Creative Tech Accent" },
+];
+
 const HISTORY_STORAGE_KEY = "ai_resume_analyser_history_v1";
 
 const STARS = Array.from({ length: 40 }, (_, i) => {
@@ -94,7 +100,6 @@ function LiveAnimatedBackground({ bgTheme, pointer, scrollY, motionEnabled }) {
         />
       )}
 
-      {/* Solaris Eclipse Corona Ring */}
       {bgTheme === "solaris-eclipse" && (
         <div
           className="solaris-ring absolute left-1/2 top-[38%] h-72 w-72 sm:h-96 sm:w-96 rounded-full blur-2xl"
@@ -269,6 +274,22 @@ export default function App() {
   const [scrollY, setScrollY] = useState(0);
   const [historyRecords, setHistoryRecords] = useState(() => loadHistoryFromStorage());
 
+  // 5-Feature Resume Builder State inside 3-Line Menu Bottom
+  const [builderName, setBuilderName] = useState("");
+  const [builderRole, setBuilderRole] = useState("");
+  const [builderLevel, setBuilderLevel] = useState("Fresher / Early Career");
+  const [builderNotes, setBuilderNotes] = useState("");
+  const [selectedTemplate, setSelectedTemplate] = useState("modern-executive");
+  const [aiSummary, setAiSummary] = useState("");
+  const [suggestedSkills, setSuggestedSkills] = useState([]);
+  const [selectedSkills, setSelectedSkills] = useState([]);
+  const [experienceSuggestions, setExperienceSuggestions] = useState([]);
+  const [selectedExperience, setSelectedExperience] = useState([]);
+  const [projectHighlights, setProjectHighlights] = useState([]);
+  const [educationLine, setEducationLine] = useState("");
+  const [generatingDraft, setGeneratingDraft] = useState(false);
+  const [builderStatus, setBuilderStatus] = useState("");
+
   useEffect(() => {
     const onScroll = () => setScrollY(window.scrollY || 0);
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -387,6 +408,210 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleAutoCreateResume = async (e) => {
+    e?.preventDefault();
+    setBuilderStatus("");
+
+    const cleanName = builderName.trim() || "Candidate Name";
+    const cleanRole = builderRole.trim() || "Software Developer";
+
+    setGeneratingDraft(true);
+    try {
+      const baseUrl = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
+      const response = await axios.post(
+        `${baseUrl}/generate-resume`,
+        {
+          full_name: cleanName,
+          target_role: cleanRole,
+          experience_level: builderLevel,
+          raw_notes: builderNotes,
+        },
+        { timeout: 90000 }
+      );
+
+      const data = response.data || {};
+      const skillsList = Array.isArray(data.suggested_skills) ? data.suggested_skills : [];
+      const expList = Array.isArray(data.experience_bullets) ? data.experience_bullets : [];
+      const projList = Array.isArray(data.project_highlights) ? data.project_highlights : [];
+
+      setAiSummary(data.ai_summary || `${cleanRole} focused on building reliable, high-impact solutions.`);
+      setSuggestedSkills(skillsList);
+      setSelectedSkills(skillsList.slice(0, 6));
+      setExperienceSuggestions(expList);
+      setSelectedExperience(expList.slice(0, 3));
+      setProjectHighlights(projList);
+      setEducationLine(data.education_summary || "B.Tech / Bachelor's Degree — Relevant Coursework & Projects");
+      setBuilderStatus("Resume draft, summary, and suggestions generated.");
+    } catch {
+      // Fallback starter draft if backend endpoint isn't deployed yet
+      const fallbackSkills = [
+        "Python",
+        "JavaScript / React",
+        "FastAPI / REST APIs",
+        "SQL & Databases",
+        "Git & GitHub",
+        "Problem Solving",
+      ];
+      const fallbackExp = [
+        `Built and deployed ${cleanRole.toLowerCase()} modules with clean architecture and measurable improvements.`,
+        "Collaborated on debugging, testing, and performance optimization across core workflows.",
+        "Documented technical implementations and reusable components for maintainability.",
+      ];
+      setAiSummary(
+        `${builderLevel} candidate targeting ${cleanRole} roles, combining hands-on technical execution, clear documentation, and structured problem-solving.`
+      );
+      setSuggestedSkills(fallbackSkills);
+      setSelectedSkills(fallbackSkills.slice(0, 4));
+      setExperienceSuggestions(fallbackExp);
+      setSelectedExperience(fallbackExp.slice(0, 2));
+      setProjectHighlights([
+        `Developed a full-stack ${cleanRole.toLowerCase()} project with structured APIs and responsive UI.`,
+      ]);
+      setEducationLine("Bachelor of Technology in Computer Science & Engineering");
+      setBuilderStatus("Starter draft generated. Edit any section below and export.");
+    } finally {
+      setGeneratingDraft(false);
+    }
+  };
+
+  const toggleSkillSelection = (skill) => {
+    setSelectedSkills((prev) =>
+      prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill]
+    );
+  };
+
+  const toggleExperienceSelection = (bullet) => {
+    setSelectedExperience((prev) =>
+      prev.includes(bullet) ? prev.filter((b) => b !== bullet) : [...prev, bullet]
+    );
+  };
+
+  const getTemplatePalette = () => {
+    if (selectedTemplate === "clean-ats") {
+      return {
+        borderHex: "#334155",
+        accentHex: "#0f172a",
+        badgeBg: "#f1f5f9",
+        label: "Clean ATS Minimal",
+      };
+    }
+    if (selectedTemplate === "tech-accent") {
+      return {
+        borderHex: "#0284c7",
+        accentHex: "#0369a1",
+        badgeBg: "#e0f2fe",
+        label: "Creative Tech Accent",
+      };
+    }
+    return {
+      borderHex: "#1d4ed8",
+      accentHex: "#1e3a8a",
+      badgeBg: "#dbeafe",
+      label: "Modern Executive",
+    };
+  };
+
+  const buildResumeHtml = () => {
+    const palette = getTemplatePalette();
+    const safeName = (builderName.trim() || "Candidate Name").replace(/</g, "&lt;");
+    const safeRole = (builderRole.trim() || "Target Role").replace(/</g, "&lt;");
+    const safeSummary = (
+      aiSummary.trim() ||
+      `Motivated ${safeRole} professional delivering clean, reliable work.`
+    ).replace(/</g, "&lt;");
+
+    const skillsHtml = selectedSkills.length
+      ? selectedSkills
+          .map(
+            (s) =>
+              `<span style="display:inline-block;background:${palette.badgeBg};color:${palette.accentHex};padding:3px 9px;border-radius:12px;font-size:12px;margin:2px 4px 2px 0;">${s.replace(/</g, "&lt;")}</span>`
+          )
+          .join("")
+      : `<span style="font-size:12px;color:#475569;">Add skills from suggestions</span>`;
+
+    const expHtml = selectedExperience.length
+      ? selectedExperience
+          .map((b) => `<li style="margin-bottom:5px;">${b.replace(/</g, "&lt;")}</li>`)
+          .join("")
+      : `<li>Select or customize experience suggestions above.</li>`;
+
+    const projHtml = projectHighlights.length
+      ? projectHighlights
+          .map((p) => `<li style="margin-bottom:5px;">${p.replace(/</g, "&lt;")}</li>`)
+          .join("")
+      : "";
+
+    return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${safeName} - Resume</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 32px; line-height: 1.5; }
+    .header { border-left: 4px solid ${palette.borderHex}; padding-left: 14px; margin-bottom: 18px; }
+    h1 { margin: 0; font-size: 24px; color: ${palette.accentHex}; }
+    .role { font-size: 14px; font-weight: bold; color: #334155; margin-top: 2px; }
+    .meta { font-size: 11px; color: #64748b; margin-top: 2px; }
+    h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.6px; color: ${palette.accentHex}; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-top: 18px; }
+    ul { margin: 6px 0 0 18px; padding: 0; font-size: 13px; }
+    p { font-size: 13px; margin: 6px 0; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>${safeName}</h1>
+    <div class="role">${safeRole}</div>
+    <div class="meta">Template: ${palette.label} • Level: ${builderLevel.replace(/</g, "&lt;")}</div>
+  </div>
+
+  <h2>Professional Summary</h2>
+  <p>${safeSummary}</p>
+
+  <h2>Core Skills</h2>
+  <div>${skillsHtml}</div>
+
+  <h2>Experience &amp; Impact</h2>
+  <ul>${expHtml}</ul>
+
+  ${projHtml ? `<h2>Projects</h2><ul>${projHtml}</ul>` : ""}
+
+  ${educationLine ? `<h2>Education</h2><p>${educationLine.replace(/</g, "&lt;")}</p>` : ""}
+</body>
+</html>`;
+  };
+
+  const handleExportDocx = () => {
+    const htmlDoc = buildResumeHtml();
+    const blob = new Blob(["\ufeff", htmlDoc], {
+      type: "application/msword;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const slug = (builderName.trim() || "resume").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    link.href = url;
+    link.download = `${slug}-resume.doc`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setBuilderStatus("DOCX/Word-compatible resume downloaded.");
+  };
+
+  const handleExportPdf = () => {
+    const htmlDoc = buildResumeHtml();
+    const printWin = window.open("", "_blank", "width=820,height=920");
+    if (!printWin) {
+      setBuilderStatus("Pop-up blocked. Allow pop-ups to save/print as PDF.");
+      return;
+    }
+    printWin.document.open();
+    printWin.document.write(htmlDoc);
+    printWin.document.close();
+    printWin.focus();
+    setTimeout(() => {
+      printWin.print();
+    }, 250);
+    setBuilderStatus("Opened PDF print view — choose 'Save as PDF'.");
   };
 
   const handleReset = () => {
@@ -668,7 +893,7 @@ export default function App() {
                   No analysis history yet. Analyzed resumes will appear here automatically.
                 </p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-0.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-0.5">
                   {historyRecords.map((item) => {
                     const itemScore =
                       typeof item?.result?.ats_score === "number" ? item.result.ats_score : 0;
@@ -681,7 +906,7 @@ export default function App() {
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") handleSelectHistory(item);
                         }}
-                        className="bg-[#0b152d] hover:bg-[#112145] border border-blue-800/60 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2 transition cursor-pointer"
+                        className="bg-[#0b152d] hover:bg-[#112145] border border-blue-800/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition cursor-pointer"
                       >
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-slate-100 truncate">
@@ -713,7 +938,7 @@ export default function App() {
               )}
             </div>
 
-            {/* Live Background Themes (6 Themes) */}
+            {/* Live Background Themes */}
             <div className="pt-4 border-t border-blue-900/70 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-sky-400">
@@ -736,7 +961,7 @@ export default function App() {
                       key={theme.id}
                       type="button"
                       onClick={() => setBgTheme(theme.id)}
-                      className={`text-left text-xs font-semibold px-3 py-2.5 rounded-xl border transition cursor-pointer ${
+                      className={`text-left text-xs font-semibold px-3 py-2 rounded-xl border transition cursor-pointer ${
                         isSelected
                           ? "bg-blue-600 text-white border-sky-300/60 shadow-sm"
                           : "bg-[#0b152d] text-slate-300 border-blue-800/60 hover:bg-[#112145]"
@@ -748,11 +973,197 @@ export default function App() {
                 })}
               </div>
             </div>
+
+            {/* Bottom 5 Features: Auto Resume Builder + Templates + AI Summary + Suggestions + PDF/DOCX Export */}
+            <div className="pt-4 border-t border-blue-900/70 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-sky-400">
+                  AI Resume Studio (5 Tools)
+                </span>
+                <span className="text-[11px] text-slate-400">Draft • Templates • Export</span>
+              </div>
+
+              {/* 1. Create Resume Automatically Form */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={builderName}
+                  onChange={(e) => setBuilderName(e.target.value)}
+                  placeholder="Your Full Name"
+                  className="text-xs px-3 py-2 rounded-xl bg-[#0b152d] border border-blue-800/70 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+                />
+                <input
+                  type="text"
+                  value={builderRole}
+                  onChange={(e) => setBuilderRole(e.target.value)}
+                  placeholder="Target Role (e.g. Frontend Dev)"
+                  className="text-xs px-3 py-2 rounded-xl bg-[#0b152d] border border-blue-800/70 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+                />
+                <select
+                  value={builderLevel}
+                  onChange={(e) => setBuilderLevel(e.target.value)}
+                  className="text-xs px-3 py-2 rounded-xl bg-[#0b152d] border border-blue-800/70 text-slate-100 focus:outline-none focus:border-sky-400"
+                >
+                  <option value="Fresher / Early Career">Fresher / Early Career</option>
+                  <option value="1-3 Years Experience">1-3 Years Experience</option>
+                  <option value="3+ Years Experience">3+ Years Experience</option>
+                </select>
+              </div>
+
+              <textarea
+                rows="2"
+                value={builderNotes}
+                onChange={(e) => setBuilderNotes(e.target.value)}
+                placeholder="Optional: paste projects, internships, or skills to tailor automatic resume..."
+                className="w-full text-xs px-3 py-2 rounded-xl bg-[#0b152d] border border-blue-800/70 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400 resize-none"
+              />
+
+              <button
+                type="button"
+                onClick={handleAutoCreateResume}
+                disabled={generatingDraft}
+                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 disabled:opacity-60 text-white text-xs font-semibold transition cursor-pointer"
+              >
+                {generatingDraft
+                  ? "Creating resume draft with AI..."
+                  : "1. Create Resume Automatically"}
+              </button>
+
+              {/* 2. Multiple Professional Templates */}
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-semibold text-slate-300">
+                  2. Professional Templates
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {RESUME_TEMPLATES.map((tpl) => {
+                    const active = selectedTemplate === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => setSelectedTemplate(tpl.id)}
+                        className={`text-[11px] font-semibold px-2.5 py-2 rounded-xl border transition cursor-pointer ${
+                          active
+                            ? "bg-sky-500/20 text-sky-200 border-sky-400"
+                            : "bg-[#0b152d] text-slate-300 border-blue-800/60 hover:bg-[#112145]"
+                        }`}
+                      >
+                        {tpl.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. AI-Generated Summary */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-slate-300">
+                    3. AI-Generated Summary
+                  </span>
+                  {aiSummary && (
+                    <button
+                      type="button"
+                      onClick={() => copyText(aiSummary, "ai-summary")}
+                      className="text-[11px] font-semibold text-sky-400 hover:text-sky-300 cursor-pointer"
+                    >
+                      {copiedKey === "ai-summary" ? "Copied!" : "Copy Summary"}
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  rows="2"
+                  value={aiSummary}
+                  onChange={(e) => setAiSummary(e.target.value)}
+                  placeholder="AI summary will appear here (or type your own)..."
+                  className="w-full text-xs px-3 py-2 rounded-xl bg-[#0b152d] border border-blue-800/70 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400 resize-none"
+                />
+              </div>
+
+              {/* 4. Experience & Skills Suggestions */}
+              {(suggestedSkills.length > 0 || experienceSuggestions.length > 0) && (
+                <div className="space-y-2.5 bg-[#0b152d]/85 border border-blue-800/60 rounded-xl p-3">
+                  <span className="block text-[11px] font-semibold text-sky-300">
+                    4. Experience &amp; Skills Suggestions (Tap to include/exclude)
+                  </span>
+
+                  {suggestedSkills.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {suggestedSkills.map((skill, idx) => {
+                        const included = selectedSkills.includes(skill);
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => toggleSkillSelection(skill)}
+                            className={`text-[11px] font-medium px-2.5 py-1 rounded-full border transition cursor-pointer ${
+                              included
+                                ? "bg-blue-600/30 text-sky-200 border-sky-400/50"
+                                : "bg-[#081022] text-slate-400 border-blue-900/60"
+                            }`}
+                          >
+                            {included ? "✓ " : "+ "}
+                            {skill}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {experienceSuggestions.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      {experienceSuggestions.map((bullet, idx) => {
+                        const included = selectedExperience.includes(bullet);
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => toggleExperienceSelection(bullet)}
+                            className={`w-full text-left text-[11px] px-2.5 py-1.5 rounded-lg border transition cursor-pointer ${
+                              included
+                                ? "bg-[#102045] text-slate-100 border-sky-400/40"
+                                : "bg-[#081022]/70 text-slate-400 border-blue-900/50"
+                            }`}
+                          >
+                            {included ? "✓ " : "+ "}
+                            {bullet}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 5. PDF / DOCX Export */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleExportPdf}
+                  className="py-2.5 px-3 rounded-xl bg-[#101f42] hover:bg-[#172b59] border border-blue-700/60 text-sky-200 text-xs font-semibold transition cursor-pointer"
+                >
+                  5. Export PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportDocx}
+                  className="py-2.5 px-3 rounded-xl bg-[#101f42] hover:bg-[#172b59] border border-blue-700/60 text-sky-200 text-xs font-semibold transition cursor-pointer"
+                >
+                  5. Export DOCX
+                </button>
+              </div>
+
+              {builderStatus && (
+                <p className="text-[11px] text-sky-300 bg-sky-950/50 border border-sky-500/30 rounded-lg px-3 py-1.5">
+                  {builderStatus}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* Main Page Content (Blurred & Hidden from Interaction When 3-Line Menu Is Open) */}
+      {/* Main Page Content */}
       <main
         aria-hidden={menuOpen}
         className={`relative z-10 flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6 transition-all duration-300 ${

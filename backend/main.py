@@ -16,7 +16,6 @@ if not GEMINI_API_KEY:
 
 app = FastAPI(title="AI Resume Analyser API")
 
-# Production mein ALLOWED_ORIGINS mein apna Vercel URL daalein (comma-separated allowed)
 allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "*")
 allowed_origins = (
     ["*"]
@@ -58,6 +57,32 @@ def extract_text_from_pdf(pdf_bytes: bytes) -> str:
     return "\n\n".join(pages_text)
 
 
+def build_prompt(job_description: str, resume_text: str | None = None) -> str:
+    jd_text = job_description.strip() or "General Software / Tech Role"
+    resume_section = (
+        f"Resume Text:\n{resume_text[:25000]}"
+        if resume_text
+        else "Resume is attached as a PDF document (including scanned or image-based pages). Read all visible text carefully."
+    )
+
+    return f"""
+You are an experienced ATS (Applicant Tracking System) evaluator and technical recruiter.
+Analyze the candidate's resume against the target role / job description.
+
+Job Description / Target Role:
+{jd_text}
+
+{resume_section}
+
+Evaluate clearly and practically:
+- ats_score: integer from 0 to 100 reflecting alignment, clarity, impact, and keywords.
+- strengths: concrete strong points in the resume.
+- weaknesses: gaps, vague phrasing, missing metrics, or formatting/clarity issues.
+- missing_keywords: important skills, tools, or role terms missing or under-represented for the target role.
+- improvement_tips: specific, actionable edits the candidate can make right now.
+"""
+
+
 @app.get("/")
 def health_check():
     return {"status": "ok", "message": "AI Resume Analyser Backend is running"}
@@ -76,37 +101,22 @@ async def analyze_resume(
     if not pdf_bytes:
         raise HTTPException(status_code=400, detail="Uploaded PDF file is empty.")
 
-    resume_text = extract_text_from_pdf(pdf_bytes)
-    if not resume_text.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Could not extract text from PDF. Please upload a text-based PDF resume.",
+    extracted_text = extract_text_from_pdf(pdf_bytes)
+
+    if extracted_text.strip():
+        contents = build_prompt(job_description, resume_text=extracted_text)
+    else:
+        # Scanned / image-only PDF fallback via native Gemini PDF input
+        pdf_part = types.Part.from_bytes(
+            data=pdf_bytes,
+            mime_type="application/pdf",
         )
-
-    jd_text = job_description.strip() or "General Software / Tech Role"
-
-    prompt = f"""
-You are an experienced ATS (Applicant Tracking System) evaluator and technical recruiter.
-Analyze the candidate's resume against the target role / job description.
-
-Job Description / Target Role:
-{jd_text}
-
-Resume Text:
-{resume_text[:25000]}
-
-Evaluate clearly and practically:
-- ats_score: integer from 0 to 100 reflecting alignment, clarity, impact, and keywords.
-- strengths: concrete strong points in the resume.
-- weaknesses: gaps, vague phrasing, missing metrics, or formatting/clarity issues.
-- missing_keywords: important skills, tools, or role terms missing or under-represented for the target role.
-- improvement_tips: specific, actionable edits the candidate can make right now.
-"""
+        contents = [pdf_part, build_prompt(job_description, resume_text=None)]
 
     try:
         response = client.models.generate_content(
             model="gemini-2.5-flash",
-            contents=prompt,
+            contents=contents,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=ResumeAnalysis,

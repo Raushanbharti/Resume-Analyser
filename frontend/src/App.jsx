@@ -9,77 +9,112 @@ const TABS = [
   { id: "tips", label: "Action Plan" },
 ];
 
-const AMBIENT_DOTS = [
-  { top: "14%", left: "12%", size: "h-1.5 w-1.5", dur: "8s", delay: "0s" },
-  { top: "24%", left: "82%", size: "h-2 w-2", dur: "11s", delay: "1.2s" },
-  { top: "48%", left: "22%", size: "h-1 w-1", dur: "9.5s", delay: "2.4s" },
-  { top: "62%", left: "76%", size: "h-1.5 w-1.5", dur: "10.5s", delay: "0.7s" },
-  { top: "78%", left: "34%", size: "h-2 w-2", dur: "12s", delay: "1.9s" },
-  { top: "86%", left: "88%", size: "h-1 w-1", dur: "8.8s", delay: "3s" },
-];
+const STARS = Array.from({ length: 36 }, (_, i) => {
+  const left = ((i * 37 + 11) % 96) + 2;
+  const top = ((i * 53 + 7) % 82) + 3;
+  const size = i % 5 === 0 ? "h-1.5 w-1.5" : i % 2 === 0 ? "h-1 w-1" : "h-0.5 w-0.5";
+  const dur = `${4.5 + (i % 6) * 1.1}s`;
+  const delay = `${-((i * 0.7) % 5).toFixed(1)}s`;
+  const minO = (0.18 + (i % 4) * 0.06).toFixed(2);
+  const maxO = (0.65 + (i % 4) * 0.08).toFixed(2);
+  const dx = `${((i % 2 === 0 ? 1 : -1) * (4 + (i % 5) * 2))}px`;
+  const dy = `${-((3 + (i % 4) * 2))}px`;
+
+  return { left: `${left}%`, top: `${top}%`, size, dur, delay, minO, maxO, dx, dy };
+});
 
 function LiveAnimatedBackground({ pointer, scrollY, motionEnabled }) {
   const parallaxX = motionEnabled ? (pointer.x - 50) * 0.25 : 0;
-  const parallaxY = motionEnabled ? (pointer.y - 50) * 0.25 - scrollY * 0.04 : 0;
+  const parallaxY = motionEnabled ? (pointer.y - 50) * 0.25 - scrollY * 0.03 : 0;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-      {/* Base Deep Navy Gradient */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#050b1a] via-[#081228] to-[#050a16]" />
+      {/* Deep Navy Base */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#040916] via-[#081228] to-[#050b19]" />
 
       {/* Subtle Tech Grid */}
       <div
-        className="absolute inset-0 navy-grid-bg opacity-70 transition-transform duration-300 ease-out"
+        className="absolute inset-0 navy-grid-bg opacity-65 transition-transform duration-300 ease-out"
         style={{
           transform: motionEnabled
-            ? `translate3d(${parallaxX * 0.2}px, ${-(scrollY * 0.06) % 36}px, 0)`
+            ? `translate3d(${parallaxX * 0.18}px, ${-(scrollY * 0.05) % 38}px, 0)`
             : "none",
         }}
       />
 
-      {/* Interactive Pointer / Touch Spotlight */}
+      {/* Starfield Layer */}
       <div
-        className="absolute h-[28rem] w-[28rem] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl transition-all duration-500 ease-out"
-        style={{
-          left: `${pointer.x}%`,
-          top: `${pointer.y}%`,
-          opacity: motionEnabled ? 0.34 : 0.14,
-          background:
-            "radial-gradient(circle, rgba(56,189,248,0.35) 0%, rgba(37,99,235,0.16) 45%, transparent 72%)",
-        }}
-      />
-
-      {/* Animated Aurora Orbs */}
-      <div
-        className="absolute -top-24 -left-24 h-80 w-80 rounded-full bg-blue-600/20 blur-3xl live-orb-a"
-        style={{
-          transform: motionEnabled ? `translate3d(${parallaxX}px, ${parallaxY}px, 0)` : "none",
-        }}
-      />
-      <div
-        className="absolute top-1/3 -right-24 h-96 w-96 rounded-full bg-sky-500/15 blur-3xl live-orb-b"
+        className="absolute inset-0 transition-transform duration-500 ease-out"
         style={{
           transform: motionEnabled
-            ? `translate3d(${-parallaxX * 0.8}px, ${parallaxY * 0.7}px, 0)`
+            ? `translate3d(${parallaxX * 0.35}px, ${parallaxY * 0.35}px, 0)`
             : "none",
         }}
-      />
-      <div className="absolute -bottom-28 left-1/3 h-80 w-80 rounded-full bg-indigo-600/20 blur-3xl live-orb-c" />
-
-      {/* Drifting Ambient Dots */}
-      {motionEnabled &&
-        AMBIENT_DOTS.map((dot, idx) => (
+      >
+        {STARS.map((star, idx) => (
           <span
             key={idx}
             style={{
-              top: dot.top,
-              left: dot.left,
-              "--dur": dot.dur,
-              "--delay": dot.delay,
+              left: star.left,
+              top: star.top,
+              "--dur": star.dur,
+              "--delay": star.delay,
+              "--min-o": star.minO,
+              "--max-o": star.maxO,
+              "--dx": star.dx,
+              "--dy": star.dy,
             }}
-            className={`absolute rounded-full bg-sky-300/60 blur-[0.5px] live-particle ${dot.size}`}
+            className={`absolute rounded-full bg-sky-200 starfield-dot ${star.size}`}
           />
         ))}
+      </div>
+
+      {/* Interactive Pointer / Touch Glow */}
+      <div
+        className="absolute h-[26rem] w-[26rem] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl transition-all duration-500 ease-out"
+        style={{
+          left: `${pointer.x}%`,
+          top: `${pointer.y}%`,
+          opacity: motionEnabled ? 0.3 : 0.12,
+          background:
+            "radial-gradient(circle, rgba(56,189,248,0.32) 0%, rgba(37,99,235,0.14) 48%, transparent 74%)",
+        }}
+      />
+
+      {/* Ambient Navy Orbs */}
+      <div className="absolute -top-24 -left-24 h-80 w-80 rounded-full bg-blue-600/20 blur-3xl live-orb-a" />
+      <div className="absolute top-1/3 -right-24 h-96 w-96 rounded-full bg-sky-500/15 blur-3xl live-orb-b" />
+
+      {/* Layered Animated Waves */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-56 sm:h-64 opacity-80 transition-transform duration-300 ease-out"
+        style={{
+          transform: motionEnabled
+            ? `translate3d(${parallaxX * 0.25}px, 0px, 0)`
+            : "none",
+        }}
+      >
+        <svg
+          viewBox="0 0 1440 320"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 bottom-0 h-full w-[116%] -left-[8%] wave-layer-b"
+        >
+          <path
+            fill="rgba(29, 78, 216, 0.22)"
+            d="M0,192L48,181.3C96,171,192,149,288,160C384,171,480,213,576,218.7C672,224,768,192,864,165.3C960,139,1056,117,1152,128C1248,139,1344,181,1392,202.7L1440,224L1440,320L0,320Z"
+          />
+        </svg>
+        <svg
+          viewBox="0 0 1440 320"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 bottom-0 h-44 sm:h-52 w-[116%] -left-[8%] wave-layer-a"
+        >
+          <path
+            fill="rgba(14, 165, 233, 0.16)"
+            d="M0,224L60,213.3C120,203,240,181,360,186.7C480,192,600,224,720,229.3C840,235,960,213,1080,192C1200,171,1320,149,1380,138.7L1440,128L1440,320L0,320Z"
+          />
+        </svg>
+      </div>
     </div>
   );
 }

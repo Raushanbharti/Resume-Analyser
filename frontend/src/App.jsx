@@ -17,6 +17,8 @@ const BG_THEMES = [
   { id: "oceanic-tide", label: "Oceanic Tide" },
 ];
 
+const HISTORY_STORAGE_KEY = "ai_resume_analyser_history_v1";
+
 const STARS = Array.from({ length: 40 }, (_, i) => {
   const left = ((i * 37 + 11) % 96) + 2;
   const top = ((i * 53 + 7) % 84) + 3;
@@ -36,6 +38,17 @@ const STREAKS = [
   { top: "36%", left: "58%", width: "w-32", dur: "8.2s", delay: "2.1s" },
   { top: "62%", left: "24%", width: "w-28", dur: "7.4s", delay: "4.3s" },
 ];
+
+function loadHistoryFromStorage() {
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 function LiveAnimatedBackground({ bgTheme, pointer, scrollY, motionEnabled }) {
   const parallaxX = motionEnabled ? (pointer.x - 50) * 0.25 : 0;
@@ -58,10 +71,8 @@ function LiveAnimatedBackground({ bgTheme, pointer, scrollY, motionEnabled }) {
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-      {/* Theme Base Gradient */}
       <div className={`absolute inset-0 bg-gradient-to-b ${baseGradient} transition-colors duration-500`} />
 
-      {/* Theme 1 & 3 Grid Layer */}
       {(bgTheme === "navy-waves" || bgTheme === "cyber-grid") && (
         <div
           className={`absolute inset-0 transition-opacity duration-500 ${
@@ -77,7 +88,6 @@ function LiveAnimatedBackground({ bgTheme, pointer, scrollY, motionEnabled }) {
         />
       )}
 
-      {/* Starfield Layer */}
       {showStars && (
         <div
           className="absolute inset-0 transition-transform duration-500 ease-out"
@@ -108,7 +118,6 @@ function LiveAnimatedBackground({ bgTheme, pointer, scrollY, motionEnabled }) {
         </div>
       )}
 
-      {/* Theme 4 Shooting Streaks */}
       {bgTheme === "cosmic-starfall" && motionEnabled && (
         <div className="absolute inset-0">
           {STREAKS.map((s, idx) => (
@@ -126,7 +135,6 @@ function LiveAnimatedBackground({ bgTheme, pointer, scrollY, motionEnabled }) {
         </div>
       )}
 
-      {/* Interactive Pointer / Touch Spotlight */}
       <div
         className="absolute h-[26rem] w-[26rem] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl transition-all duration-500 ease-out"
         style={{
@@ -140,7 +148,6 @@ function LiveAnimatedBackground({ bgTheme, pointer, scrollY, motionEnabled }) {
         }}
       />
 
-      {/* Ambient Orbs */}
       <div
         className={`absolute -top-24 -left-24 h-80 w-80 rounded-full blur-3xl live-orb-a ${
           bgTheme === "aurora-nebula" ? "bg-indigo-500/25" : "bg-blue-600/20"
@@ -156,7 +163,6 @@ function LiveAnimatedBackground({ bgTheme, pointer, scrollY, motionEnabled }) {
         }`}
       />
 
-      {/* Layered Animated Waves */}
       {showWaves && (
         <div
           className="absolute inset-x-0 bottom-0 h-56 sm:h-64 opacity-85 transition-transform duration-300 ease-out"
@@ -242,12 +248,62 @@ export default function App() {
   const [motionEnabled, setMotionEnabled] = useState(true);
   const [pointer, setPointer] = useState({ x: 50, y: 30 });
   const [scrollY, setScrollY] = useState(0);
+  const [historyRecords, setHistoryRecords] = useState(() => loadHistoryFromStorage());
 
   useEffect(() => {
     const onScroll = () => setScrollY(window.scrollY || 0);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  const persistHistory = (nextList) => {
+    setHistoryRecords(nextList);
+    try {
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(nextList));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const addHistoryRecord = (resumeLabel, jdText, analysisData) => {
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      fileName: resumeLabel || "Uploaded Resume.pdf",
+      jdSummary: (jdText || "").trim().slice(0, 80),
+      analyzedAt: new Date().toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      result: analysisData,
+    };
+    const updated = [entry, ...historyRecords].slice(0, 10);
+    persistHistory(updated);
+  };
+
+  const handleSelectHistory = (item) => {
+    if (!item?.result) return;
+    setResult(item.result);
+    setFileName(item.fileName || "");
+    setErrorMsg("");
+    setActiveTab("all");
+    setMenuOpen(false);
+    setTimeout(() => {
+      const el = document.getElementById("results-section");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  };
+
+  const handleDeleteHistoryItem = (id, e) => {
+    e.stopPropagation();
+    const updated = historyRecords.filter((item) => item.id !== id);
+    persistHistory(updated);
+  };
+
+  const handleClearHistory = () => {
+    persistHistory([]);
+  };
 
   const updatePointerFromClient = (clientX, clientY) => {
     if (!motionEnabled) return;
@@ -299,6 +355,7 @@ export default function App() {
         timeout: 90000,
       });
       setResult(response.data);
+      addHistoryRecord(file.name, jobDescription, response.data);
     } catch (err) {
       const apiDetail = err?.response?.data?.detail;
       if (apiDetail) {
@@ -446,7 +503,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
-              aria-label="Toggle navigation and background themes menu"
+              aria-label="Toggle navigation, history, and background themes menu"
               aria-expanded={menuOpen}
               className="h-10 w-10 rounded-xl bg-[#0b152d] hover:bg-[#102045] border border-blue-800/70 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
             >
@@ -491,9 +548,9 @@ export default function App() {
           )}
         </div>
 
-        {/* Menu Drawer: Navigation + 5 Live Background Themes */}
+        {/* Menu Drawer: Navigation + History Record + 5 Live Background Themes */}
         {menuOpen && (
-          <div className="border-t border-blue-900/70 bg-[#081126]/95 backdrop-blur-md px-4 py-4 animate-fade-in">
+          <div className="border-t border-blue-900/70 bg-[#081126]/95 backdrop-blur-md px-4 py-4 animate-fade-in max-h-[82vh] overflow-y-auto">
             <div className="max-w-5xl mx-auto space-y-4">
               {/* Navigation Links */}
               <nav className="flex flex-wrap gap-2">
@@ -548,8 +605,75 @@ export default function App() {
                 </button>
               </nav>
 
+              {/* History Record Section */}
+              <div className="pt-3 border-t border-blue-900/60 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-sky-400">
+                    History Record ({historyRecords.length})
+                  </span>
+                  {historyRecords.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearHistory}
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/30 text-rose-200 transition cursor-pointer"
+                    >
+                      Clear All
+                    </button>
+                  )}
+                </div>
+
+                {historyRecords.length === 0 ? (
+                  <p className="text-xs text-slate-400 bg-[#0b152d]/70 border border-blue-900/50 rounded-xl px-3.5 py-2.5">
+                    No analysis history yet. Analyzed resumes will appear here automatically.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-0.5">
+                    {historyRecords.map((item) => {
+                      const itemScore =
+                        typeof item?.result?.ats_score === "number" ? item.result.ats_score : 0;
+                      return (
+                        <div
+                          key={item.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => handleSelectHistory(item)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") handleSelectHistory(item);
+                          }}
+                          className="bg-[#0b152d] hover:bg-[#112145] border border-blue-800/60 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2 transition cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-100 truncate">
+                              {item.fileName}
+                            </p>
+                            <p className="text-[11px] text-slate-400 truncate">
+                              {item.analyzedAt}
+                              {item.jdSummary ? ` • ${item.jdSummary}` : ""}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30">
+                              {itemScore}%
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Delete history item"
+                              onClick={(e) => handleDeleteHistoryItem(item.id, e)}
+                              className="text-[11px] font-bold px-1.5 py-0.5 rounded text-slate-400 hover:text-rose-300 hover:bg-rose-950/50 transition cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* 5 Live Interface Background Themes */}
-              <div className="pt-2 border-t border-blue-900/60 space-y-2.5">
+              <div className="pt-3 border-t border-blue-900/60 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-sky-400">
                     Live Background Themes (5)

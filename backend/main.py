@@ -34,12 +34,19 @@ app.add_middleware(
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 
+class RecommendedRole(BaseModel):
+    role: str
+    match_reason: str
+    matched_skills: list[str]
+
+
 class ResumeAnalysis(BaseModel):
     ats_score: int
     strengths: list[str]
     weaknesses: list[str]
     missing_keywords: list[str]
     improvement_tips: list[str]
+    recommended_roles: list[RecommendedRole]
 
 
 def extract_text_from_pdf(pdf_bytes: bytes) -> str:
@@ -66,7 +73,7 @@ def build_prompt(job_description: str, resume_text: str | None = None) -> str:
     )
 
     return f"""
-You are an experienced ATS (Applicant Tracking System) evaluator and technical recruiter.
+You are an experienced ATS (Applicant Tracking System) evaluator, career advisor, and technical recruiter.
 Analyze the candidate's resume against the target role / job description.
 
 Job Description / Target Role:
@@ -80,6 +87,10 @@ Evaluate clearly and practically:
 - weaknesses: gaps, vague phrasing, missing metrics, or formatting/clarity issues.
 - missing_keywords: important skills, tools, or role terms missing or under-represented for the target role.
 - improvement_tips: specific, actionable edits the candidate can make right now.
+- recommended_roles: 3 to 5 realistic job roles that fit the candidate's demonstrated skills, projects, and experience. Each item must include:
+  * role: job title
+  * match_reason: concise explanation of why the candidate's skills fit this role
+  * matched_skills: specific skills or tools from the resume that support this recommendation
 """
 
 
@@ -106,16 +117,17 @@ async def analyze_resume(
     if extracted_text.strip():
         contents = build_prompt(job_description, resume_text=extracted_text)
     else:
-        # Scanned / image-only PDF fallback via native Gemini PDF input
         pdf_part = types.Part.from_bytes(
             data=pdf_bytes,
             mime_type="application/pdf",
         )
         contents = [pdf_part, build_prompt(job_description, resume_text=None)]
 
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
     try:
         response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
+            model=model_name,
             contents=contents,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",

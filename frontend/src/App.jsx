@@ -57,6 +57,95 @@ function loadHistoryFromStorage() {
   }
 }
 
+function AnimatedAtsCircle({ targetScore, scoreMeta }) {
+  const [animatedScore, setAnimatedScore] = useState(0);
+  const [ringReady, setRingReady] = useState(false);
+
+  const radius = 52;
+  const strokeWidth = 10;
+  const circumference = 2 * Math.PI * radius;
+  const displayedPercent = ringReady ? targetScore : 0;
+  const dashOffset = circumference - (displayedPercent / 100) * circumference;
+
+  useEffect(() => {
+    setAnimatedScore(0);
+    setRingReady(false);
+
+    const frame = requestAnimationFrame(() => {
+      setRingReady(true);
+    });
+
+    const duration = 950;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const tick = (now) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setAnimatedScore(Math.round(eased * targetScore));
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(rafId);
+    };
+  }, [targetScore]);
+
+  return (
+    <div className="relative h-32 w-32 sm:h-36 sm:w-36 flex items-center justify-center shrink-0">
+      <div
+        className={`absolute inset-2 rounded-full blur-xl opacity-35 ${scoreMeta.glow}`}
+        aria-hidden="true"
+      />
+      <svg className="h-full w-full -rotate-90" viewBox="0 0 128 128">
+        <defs>
+          <linearGradient id="atsCircleGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={scoreMeta.startColor} />
+            <stop offset="100%" stopColor={scoreMeta.endColor} />
+          </linearGradient>
+        </defs>
+
+        <circle
+          cx="64"
+          cy="64"
+          r={radius}
+          fill="rgba(6, 13, 31, 0.75)"
+          stroke="rgba(30, 58, 138, 0.45)"
+          strokeWidth={strokeWidth}
+        />
+
+        <circle
+          cx="64"
+          cy="64"
+          r={radius}
+          fill="transparent"
+          stroke="url(#atsCircleGradient)"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+          style={{
+            transition: "stroke-dashoffset 1s cubic-bezier(0.22, 1, 0.36, 1)",
+          }}
+        />
+      </svg>
+
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="text-2xl sm:text-3xl font-extrabold text-white leading-none">
+          {animatedScore}
+        </span>
+        <span className="text-[11px] font-semibold text-sky-300 mt-1">/ 100</span>
+      </div>
+    </div>
+  );
+}
+
 function LiveAnimatedBackground({ bgTheme, pointer, scrollY, motionEnabled }) {
   const parallaxX = motionEnabled ? (pointer.x - 50) * 0.25 : 0;
   const parallaxY = motionEnabled ? (pointer.y - 50) * 0.25 - scrollY * 0.03 : 0;
@@ -274,7 +363,6 @@ export default function App() {
   const [scrollY, setScrollY] = useState(0);
   const [historyRecords, setHistoryRecords] = useState(() => loadHistoryFromStorage());
 
-  // 5-Feature Resume Builder State inside 3-Line Menu Bottom
   const [builderName, setBuilderName] = useState("");
   const [builderRole, setBuilderRole] = useState("");
   const [builderLevel, setBuilderLevel] = useState("Fresher / Early Career");
@@ -445,7 +533,6 @@ export default function App() {
       setEducationLine(data.education_summary || "B.Tech / Bachelor's Degree — Relevant Coursework & Projects");
       setBuilderStatus("Resume draft, summary, and suggestions generated.");
     } catch {
-      // Fallback starter draft if backend endpoint isn't deployed yet
       const fallbackSkills = [
         "Python",
         "JavaScript / React",
@@ -648,20 +735,26 @@ export default function App() {
       return {
         label: "Strong ATS Fit",
         badge: "bg-sky-500/15 text-sky-300 border-sky-400/30",
-        bar: "bg-gradient-to-r from-blue-500 to-sky-400",
+        startColor: "#38bdf8",
+        endColor: "#2563eb",
+        glow: "bg-sky-400",
       };
     }
     if (score >= 55) {
       return {
         label: "Moderate Fit — Needs Polish",
         badge: "bg-blue-500/15 text-blue-200 border-blue-400/30",
-        bar: "bg-gradient-to-r from-indigo-500 to-blue-400",
+        startColor: "#60a5fa",
+        endColor: "#6366f1",
+        glow: "bg-blue-500",
       };
     }
     return {
       label: "Low Alignment — High Upside",
       badge: "bg-indigo-500/20 text-indigo-200 border-indigo-400/30",
-      bar: "bg-gradient-to-r from-indigo-600 to-sky-500",
+      startColor: "#818cf8",
+      endColor: "#38bdf8",
+      glow: "bg-indigo-500",
     };
   }, [score]);
 
@@ -740,7 +833,6 @@ export default function App() {
         motionEnabled={motionEnabled}
       />
 
-      {/* Sticky Header with 3-Line Menu Button */}
       <header className="bg-[#060d1f]/90 backdrop-blur-md border-b border-blue-900/60 sticky top-0 z-40">
         <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -803,7 +895,6 @@ export default function App() {
         </div>
       </header>
 
-      {/* Blurred Backdrop + Exclusive 3-Line Menu Overlay */}
       {menuOpen && (
         <div
           onClick={() => setMenuOpen(false)}
@@ -813,7 +904,6 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
             className="max-w-3xl mx-auto bg-[#09132b]/95 border border-blue-800/70 rounded-2xl p-5 sm:p-6 shadow-2xl space-y-5"
           >
-            {/* Navigation */}
             <div className="space-y-2">
               <span className="text-xs font-bold uppercase tracking-wider text-sky-400">
                 Menu Navigation
@@ -871,7 +961,6 @@ export default function App() {
               </nav>
             </div>
 
-            {/* History Record */}
             <div className="pt-4 border-t border-blue-900/70 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-sky-400">
@@ -938,7 +1027,6 @@ export default function App() {
               )}
             </div>
 
-            {/* Live Background Themes */}
             <div className="pt-4 border-t border-blue-900/70 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-sky-400">
@@ -974,7 +1062,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Bottom 5 Features: Auto Resume Builder + Templates + AI Summary + Suggestions + PDF/DOCX Export */}
             <div className="pt-4 border-t border-blue-900/70 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-sky-400">
@@ -983,7 +1070,6 @@ export default function App() {
                 <span className="text-[11px] text-slate-400">Draft • Templates • Export</span>
               </div>
 
-              {/* 1. Create Resume Automatically Form */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input
                   type="text"
@@ -1029,7 +1115,6 @@ export default function App() {
                   : "1. Create Resume Automatically"}
               </button>
 
-              {/* 2. Multiple Professional Templates */}
               <div className="space-y-1.5">
                 <span className="text-[11px] font-semibold text-slate-300">
                   2. Professional Templates
@@ -1055,7 +1140,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* 3. AI-Generated Summary */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-semibold text-slate-300">
@@ -1080,7 +1164,6 @@ export default function App() {
                 />
               </div>
 
-              {/* 4. Experience & Skills Suggestions */}
               {(suggestedSkills.length > 0 || experienceSuggestions.length > 0) && (
                 <div className="space-y-2.5 bg-[#0b152d]/85 border border-blue-800/60 rounded-xl p-3">
                   <span className="block text-[11px] font-semibold text-sky-300">
@@ -1135,7 +1218,6 @@ export default function App() {
                 </div>
               )}
 
-              {/* 5. PDF / DOCX Export */}
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
                   type="button"
@@ -1163,7 +1245,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Page Content */}
       <main
         aria-hidden={menuOpen}
         className={`relative z-10 flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6 transition-all duration-300 ${
@@ -1236,50 +1317,46 @@ export default function App() {
 
         {result && (
           <section id="results-section" className="space-y-6 animate-fade-in scroll-mt-20">
-            <div className="bg-[#0b152d]/85 backdrop-blur-md p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-800/50 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-bold text-white">ATS Compatibility Score</h2>
-                    <span
-                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${scoreMeta.badge}`}
-                    >
-                      {scoreMeta.label}
-                    </span>
+            {/* Animated Round Circle ATS Score Card */}
+            <div className="bg-[#0b152d]/85 backdrop-blur-md p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-800/50">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
+                  <AnimatedAtsCircle targetScore={score} scoreMeta={scoreMeta} />
+
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                      <h2 className="text-lg font-bold text-white">ATS Compatibility Score</h2>
+                      <span
+                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${scoreMeta.badge}`}
+                      >
+                        {scoreMeta.label}
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-400">
+                      {fileName ? `Evaluated: ${fileName}` : "Resume evaluation complete."}
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      Animated radial score reflects keyword alignment, clarity, and role fit.
+                    </p>
                   </div>
-                  <p className="text-sm text-slate-400 mt-1">
-                    {fileName ? `Evaluated: ${fileName}` : "Resume evaluation complete."}
-                  </p>
                 </div>
 
-                <div className="flex items-baseline gap-1 self-start sm:self-auto">
-                  <span className="text-4xl font-extrabold text-sky-400">{score}</span>
-                  <span className="text-sm font-semibold text-slate-400">/100</span>
+                <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => copyText(buildReportText(), "full-report")}
+                    className="text-xs font-semibold px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition cursor-pointer"
+                  >
+                    {copiedKey === "full-report" ? "Copied Report!" : "Copy Full Report"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadReport}
+                    className="text-xs font-semibold px-3.5 py-2 rounded-lg border border-blue-700/60 bg-[#101f42] hover:bg-[#172b59] text-slate-200 transition cursor-pointer"
+                  >
+                    Download .md Report
+                  </button>
                 </div>
-              </div>
-
-              <div className="w-full h-2.5 bg-[#060d1f] border border-blue-900/50 rounded-full overflow-hidden">
-                <div
-                  className={`h-full ${scoreMeta.bar} transition-all duration-500`}
-                  style={{ width: `${score}%` }}
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => copyText(buildReportText(), "full-report")}
-                  className="text-xs font-semibold px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition cursor-pointer"
-                >
-                  {copiedKey === "full-report" ? "Copied Report!" : "Copy Full Report"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadReport}
-                  className="text-xs font-semibold px-3.5 py-2 rounded-lg border border-blue-700/60 bg-[#101f42] hover:bg-[#172b59] text-slate-200 transition cursor-pointer"
-                >
-                  Download .md Report
-                </button>
               </div>
             </div>
 

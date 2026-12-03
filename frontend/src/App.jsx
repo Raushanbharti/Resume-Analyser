@@ -9,112 +9,193 @@ const TABS = [
   { id: "tips", label: "Action Plan" },
 ];
 
-const STARS = Array.from({ length: 36 }, (_, i) => {
+const BG_THEMES = [
+  { id: "navy-waves", label: "Deep Navy Waves" },
+  { id: "aurora-nebula", label: "Aurora Nebula" },
+  { id: "cyber-grid", label: "Cyber Grid Pulse" },
+  { id: "cosmic-starfall", label: "Cosmic Starfall" },
+  { id: "oceanic-tide", label: "Oceanic Tide" },
+];
+
+const STARS = Array.from({ length: 40 }, (_, i) => {
   const left = ((i * 37 + 11) % 96) + 2;
-  const top = ((i * 53 + 7) % 82) + 3;
+  const top = ((i * 53 + 7) % 84) + 3;
   const size = i % 5 === 0 ? "h-1.5 w-1.5" : i % 2 === 0 ? "h-1 w-1" : "h-0.5 w-0.5";
   const dur = `${4.5 + (i % 6) * 1.1}s`;
   const delay = `${-((i * 0.7) % 5).toFixed(1)}s`;
   const minO = (0.18 + (i % 4) * 0.06).toFixed(2);
-  const maxO = (0.65 + (i % 4) * 0.08).toFixed(2);
+  const maxO = (0.7 + (i % 4) * 0.07).toFixed(2);
   const dx = `${((i % 2 === 0 ? 1 : -1) * (4 + (i % 5) * 2))}px`;
   const dy = `${-((3 + (i % 4) * 2))}px`;
 
   return { left: `${left}%`, top: `${top}%`, size, dur, delay, minO, maxO, dx, dy };
 });
 
-function LiveAnimatedBackground({ pointer, scrollY, motionEnabled }) {
+const STREAKS = [
+  { top: "18%", left: "12%", width: "w-24", dur: "6.5s", delay: "0s" },
+  { top: "36%", left: "58%", width: "w-32", dur: "8.2s", delay: "2.1s" },
+  { top: "62%", left: "24%", width: "w-28", dur: "7.4s", delay: "4.3s" },
+];
+
+function LiveAnimatedBackground({ bgTheme, pointer, scrollY, motionEnabled }) {
   const parallaxX = motionEnabled ? (pointer.x - 50) * 0.25 : 0;
   const parallaxY = motionEnabled ? (pointer.y - 50) * 0.25 - scrollY * 0.03 : 0;
 
+  const baseGradient =
+    bgTheme === "aurora-nebula"
+      ? "from-[#060b24] via-[#0c1538] to-[#050a1c]"
+      : bgTheme === "cyber-grid"
+        ? "from-[#040b1a] via-[#071630] to-[#040914]"
+        : bgTheme === "cosmic-starfall"
+          ? "from-[#030714] via-[#070f26] to-[#040712]"
+          : bgTheme === "oceanic-tide"
+            ? "from-[#041124] via-[#071e38] to-[#040e1d]"
+            : "from-[#040916] via-[#081228] to-[#050b19]";
+
+  const showStars =
+    bgTheme === "navy-waves" || bgTheme === "aurora-nebula" || bgTheme === "cosmic-starfall";
+  const showWaves = bgTheme === "navy-waves" || bgTheme === "oceanic-tide";
+
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-      {/* Deep Navy Base */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#040916] via-[#081228] to-[#050b19]" />
+      {/* Theme Base Gradient */}
+      <div className={`absolute inset-0 bg-gradient-to-b ${baseGradient} transition-colors duration-500`} />
 
-      {/* Subtle Tech Grid */}
-      <div
-        className="absolute inset-0 navy-grid-bg opacity-65 transition-transform duration-300 ease-out"
-        style={{
-          transform: motionEnabled
-            ? `translate3d(${parallaxX * 0.18}px, ${-(scrollY * 0.05) % 38}px, 0)`
-            : "none",
-        }}
-      />
+      {/* Theme 1 & 3 Grid Layer */}
+      {(bgTheme === "navy-waves" || bgTheme === "cyber-grid") && (
+        <div
+          className={`absolute inset-0 transition-opacity duration-500 ${
+            bgTheme === "cyber-grid" ? "cyber-grid-animated opacity-80" : "navy-grid-bg opacity-65"
+          }`}
+          style={
+            bgTheme === "navy-waves" && motionEnabled
+              ? {
+                  transform: `translate3d(${parallaxX * 0.18}px, ${-(scrollY * 0.05) % 38}px, 0)`,
+                }
+              : undefined
+          }
+        />
+      )}
 
       {/* Starfield Layer */}
-      <div
-        className="absolute inset-0 transition-transform duration-500 ease-out"
-        style={{
-          transform: motionEnabled
-            ? `translate3d(${parallaxX * 0.35}px, ${parallaxY * 0.35}px, 0)`
-            : "none",
-        }}
-      >
-        {STARS.map((star, idx) => (
-          <span
-            key={idx}
-            style={{
-              left: star.left,
-              top: star.top,
-              "--dur": star.dur,
-              "--delay": star.delay,
-              "--min-o": star.minO,
-              "--max-o": star.maxO,
-              "--dx": star.dx,
-              "--dy": star.dy,
-            }}
-            className={`absolute rounded-full bg-sky-200 starfield-dot ${star.size}`}
-          />
-        ))}
-      </div>
+      {showStars && (
+        <div
+          className="absolute inset-0 transition-transform duration-500 ease-out"
+          style={{
+            transform: motionEnabled
+              ? `translate3d(${parallaxX * 0.35}px, ${parallaxY * 0.35}px, 0)`
+              : "none",
+          }}
+        >
+          {STARS.slice(0, bgTheme === "cosmic-starfall" ? 40 : 28).map((star, idx) => (
+            <span
+              key={idx}
+              style={{
+                left: star.left,
+                top: star.top,
+                "--dur": star.dur,
+                "--delay": star.delay,
+                "--min-o": star.minO,
+                "--max-o": star.maxO,
+                "--dx": star.dx,
+                "--dy": star.dy,
+              }}
+              className={`absolute rounded-full ${
+                bgTheme === "aurora-nebula" ? "bg-cyan-200" : "bg-sky-200"
+              } starfield-dot ${star.size}`}
+            />
+          ))}
+        </div>
+      )}
 
-      {/* Interactive Pointer / Touch Glow */}
+      {/* Theme 4 Shooting Streaks */}
+      {bgTheme === "cosmic-starfall" && motionEnabled && (
+        <div className="absolute inset-0">
+          {STREAKS.map((s, idx) => (
+            <span
+              key={idx}
+              style={{
+                top: s.top,
+                left: s.left,
+                "--dur": s.dur,
+                "--delay": s.delay,
+              }}
+              className={`absolute h-[1.5px] ${s.width} rounded-full bg-gradient-to-r from-transparent via-sky-300 to-transparent shooting-streak`}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Interactive Pointer / Touch Spotlight */}
       <div
         className="absolute h-[26rem] w-[26rem] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl transition-all duration-500 ease-out"
         style={{
           left: `${pointer.x}%`,
           top: `${pointer.y}%`,
-          opacity: motionEnabled ? 0.3 : 0.12,
+          opacity: motionEnabled ? 0.32 : 0.12,
           background:
-            "radial-gradient(circle, rgba(56,189,248,0.32) 0%, rgba(37,99,235,0.14) 48%, transparent 74%)",
+            bgTheme === "aurora-nebula"
+              ? "radial-gradient(circle, rgba(34,211,238,0.34) 0%, rgba(99,102,241,0.18) 48%, transparent 74%)"
+              : "radial-gradient(circle, rgba(56,189,248,0.32) 0%, rgba(37,99,235,0.14) 48%, transparent 74%)",
         }}
       />
 
-      {/* Ambient Navy Orbs */}
-      <div className="absolute -top-24 -left-24 h-80 w-80 rounded-full bg-blue-600/20 blur-3xl live-orb-a" />
-      <div className="absolute top-1/3 -right-24 h-96 w-96 rounded-full bg-sky-500/15 blur-3xl live-orb-b" />
+      {/* Ambient Orbs */}
+      <div
+        className={`absolute -top-24 -left-24 h-80 w-80 rounded-full blur-3xl live-orb-a ${
+          bgTheme === "aurora-nebula" ? "bg-indigo-500/25" : "bg-blue-600/20"
+        }`}
+      />
+      <div
+        className={`absolute top-1/3 -right-24 h-96 w-96 rounded-full blur-3xl live-orb-b ${
+          bgTheme === "oceanic-tide"
+            ? "bg-teal-400/15"
+            : bgTheme === "aurora-nebula"
+              ? "bg-cyan-400/20"
+              : "bg-sky-500/15"
+        }`}
+      />
 
       {/* Layered Animated Waves */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-56 sm:h-64 opacity-80 transition-transform duration-300 ease-out"
-        style={{
-          transform: motionEnabled
-            ? `translate3d(${parallaxX * 0.25}px, 0px, 0)`
-            : "none",
-        }}
-      >
-        <svg
-          viewBox="0 0 1440 320"
-          preserveAspectRatio="none"
-          className="absolute inset-x-0 bottom-0 h-full w-[116%] -left-[8%] wave-layer-b"
+      {showWaves && (
+        <div
+          className="absolute inset-x-0 bottom-0 h-56 sm:h-64 opacity-85 transition-transform duration-300 ease-out"
+          style={{
+            transform: motionEnabled
+              ? `translate3d(${parallaxX * 0.25}px, 0px, 0)`
+              : "none",
+          }}
         >
-          <path
-            fill="rgba(29, 78, 216, 0.22)"
-            d="M0,192L48,181.3C96,171,192,149,288,160C384,171,480,213,576,218.7C672,224,768,192,864,165.3C960,139,1056,117,1152,128C1248,139,1344,181,1392,202.7L1440,224L1440,320L0,320Z"
-          />
-        </svg>
-        <svg
-          viewBox="0 0 1440 320"
-          preserveAspectRatio="none"
-          className="absolute inset-x-0 bottom-0 h-44 sm:h-52 w-[116%] -left-[8%] wave-layer-a"
-        >
-          <path
-            fill="rgba(14, 165, 233, 0.16)"
-            d="M0,224L60,213.3C120,203,240,181,360,186.7C480,192,600,224,720,229.3C840,235,960,213,1080,192C1200,171,1320,149,1380,138.7L1440,128L1440,320L0,320Z"
-          />
-        </svg>
-      </div>
+          <svg
+            viewBox="0 0 1440 320"
+            preserveAspectRatio="none"
+            className="absolute inset-x-0 bottom-0 h-full w-[116%] -left-[8%] wave-layer-b"
+          >
+            <path
+              fill={
+                bgTheme === "oceanic-tide"
+                  ? "rgba(2, 132, 199, 0.26)"
+                  : "rgba(29, 78, 216, 0.22)"
+              }
+              d="M0,192L48,181.3C96,171,192,149,288,160C384,171,480,213,576,218.7C672,224,768,192,864,165.3C960,139,1056,117,1152,128C1248,139,1344,181,1392,202.7L1440,224L1440,320L0,320Z"
+            />
+          </svg>
+          <svg
+            viewBox="0 0 1440 320"
+            preserveAspectRatio="none"
+            className="absolute inset-x-0 bottom-0 h-44 sm:h-52 w-[116%] -left-[8%] wave-layer-a"
+          >
+            <path
+              fill={
+                bgTheme === "oceanic-tide"
+                  ? "rgba(45, 212, 191, 0.16)"
+                  : "rgba(14, 165, 233, 0.16)"
+              }
+              d="M0,224L60,213.3C120,203,240,181,360,186.7C480,192,600,224,720,229.3C840,235,960,213,1080,192C1200,171,1320,149,1380,138.7L1440,128L1440,320L0,320Z"
+            />
+          </svg>
+        </div>
+      )}
     </div>
   );
 }
@@ -157,6 +238,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("all");
   const [copiedKey, setCopiedKey] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [bgTheme, setBgTheme] = useState("navy-waves");
   const [motionEnabled, setMotionEnabled] = useState(true);
   const [pointer, setPointer] = useState({ x: 50, y: 30 });
   const [scrollY, setScrollY] = useState(0);
@@ -338,6 +420,8 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
+  const activeThemeLabel = BG_THEMES.find((t) => t.id === bgTheme)?.label || "Deep Navy Waves";
+
   return (
     <div
       id="home-top"
@@ -349,19 +433,20 @@ export default function App() {
       className="relative min-h-screen flex flex-col text-slate-100"
     >
       <LiveAnimatedBackground
+        bgTheme={bgTheme}
         pointer={pointer}
         scrollY={scrollY}
         motionEnabled={motionEnabled}
       />
 
-      {/* Deep Navy Sticky Header with Upper-Corner 3-Line Menu Button */}
+      {/* Sticky Header with Upper-Left 3-Line Menu Button */}
       <header className="bg-[#060d1f]/85 backdrop-blur-md border-b border-blue-900/60 sticky top-0 z-30">
         <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
-              aria-label="Toggle home menu"
+              aria-label="Toggle navigation and background themes menu"
               aria-expanded={menuOpen}
               className="h-10 w-10 rounded-xl bg-[#0b152d] hover:bg-[#102045] border border-blue-800/70 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
             >
@@ -390,88 +475,115 @@ export default function App() {
                 <h1 className="text-base sm:text-lg font-bold tracking-tight leading-none text-white">
                   Resume <span className="text-sky-400">Analyser</span>
                 </h1>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  ATS Score, Role Fit, Keyword Gap &amp; Actionable Edits
-                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5">{activeThemeLabel}</p>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          {result && (
             <button
               type="button"
-              onClick={() => setMotionEnabled((prev) => !prev)}
-              className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#0b152d] hover:bg-[#102045] border border-blue-800/70 text-sky-300 transition cursor-pointer"
+              onClick={handleReset}
+              className="text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[#101f42] hover:bg-[#172b59] border border-blue-700/50 text-sky-200 transition cursor-pointer"
             >
-              {motionEnabled ? "Live BG: On" : "Live BG: Off"}
+              New Check
             </button>
-
-            {result && (
-              <button
-                type="button"
-                onClick={handleReset}
-                className="text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-[#101f42] hover:bg-[#172b59] border border-blue-700/50 text-sky-200 transition cursor-pointer"
-              >
-                New Check
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
-        {/* Dropdown / Drawer Menu */}
+        {/* Menu Drawer: Navigation + 5 Live Background Themes */}
         {menuOpen && (
-          <div className="border-t border-blue-900/70 bg-[#081126]/95 backdrop-blur-md px-4 py-3 animate-fade-in">
-            <nav className="max-w-5xl mx-auto flex flex-col sm:flex-row sm:flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => scrollToSection("home-top", "all")}
-                className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-sky-200 transition cursor-pointer"
-              >
-                Home
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection("upload-form")}
-                className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-slate-200 transition cursor-pointer"
-              >
-                Upload &amp; Analyze
-              </button>
-              {result && (
-                <>
+          <div className="border-t border-blue-900/70 bg-[#081126]/95 backdrop-blur-md px-4 py-4 animate-fade-in">
+            <div className="max-w-5xl mx-auto space-y-4">
+              {/* Navigation Links */}
+              <nav className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("home-top", "all")}
+                  className="text-xs font-semibold px-3.5 py-2 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-sky-200 transition cursor-pointer"
+                >
+                  Home
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("upload-form")}
+                  className="text-xs font-semibold px-3.5 py-2 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-slate-200 transition cursor-pointer"
+                >
+                  Upload &amp; Analyze
+                </button>
+                {result && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection("results-section", "all")}
+                      className="text-xs font-semibold px-3.5 py-2 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-slate-200 transition cursor-pointer"
+                    >
+                      ATS &amp; Insights
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection("recommended-roles-section", "roles")}
+                      className="text-xs font-semibold px-3.5 py-2 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-slate-200 transition cursor-pointer"
+                    >
+                      Job Roles
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        handleDownloadReport();
+                      }}
+                      className="text-xs font-semibold px-3.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-400/30 text-sky-200 transition cursor-pointer"
+                    >
+                      Download .md
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="text-xs font-semibold px-3.5 py-2 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-rose-300 transition cursor-pointer"
+                >
+                  Reset Form
+                </button>
+              </nav>
+
+              {/* 5 Live Interface Background Themes */}
+              <div className="pt-2 border-t border-blue-900/60 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-sky-400">
+                    Live Background Themes (5)
+                  </span>
                   <button
                     type="button"
-                    onClick={() => scrollToSection("results-section", "all")}
-                    className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-slate-200 transition cursor-pointer"
+                    onClick={() => setMotionEnabled((prev) => !prev)}
+                    className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-sky-200 transition cursor-pointer"
                   >
-                    ATS Score &amp; Insights
+                    {motionEnabled ? "Animation: On" : "Animation: Off"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection("recommended-roles-section", "roles")}
-                    className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-slate-200 transition cursor-pointer"
-                  >
-                    Recommended Job Roles
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      handleDownloadReport();
-                    }}
-                    className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-400/30 text-sky-200 transition cursor-pointer"
-                  >
-                    Download .md Report
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={handleReset}
-                className="w-full sm:w-auto text-left text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-[#0e1b38] hover:bg-[#152852] border border-blue-800/60 text-rose-300 transition cursor-pointer"
-              >
-                Reset Form
-              </button>
-            </nav>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {BG_THEMES.map((theme) => {
+                    const isSelected = bgTheme === theme.id;
+                    return (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        onClick={() => setBgTheme(theme.id)}
+                        className={`text-left text-xs font-semibold px-3 py-2.5 rounded-xl border transition cursor-pointer ${
+                          isSelected
+                            ? "bg-blue-600 text-white border-sky-300/60 shadow-sm"
+                            : "bg-[#0b152d] text-slate-300 border-blue-800/60 hover:bg-[#112145]"
+                        }`}
+                      >
+                        {theme.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </header>

@@ -3,6 +3,7 @@ import axios from "axios";
 
 const TABS = [
   { id: "all", label: "All Insights" },
+  { id: "roles", label: "Job Roles" },
   { id: "strengths", label: "Strengths" },
   { id: "keywords", label: "Missing Keywords" },
   { id: "tips", label: "Action Plan" },
@@ -136,15 +137,30 @@ export default function App() {
     };
   }, [score]);
 
+  const recommendedRoles = Array.isArray(result?.recommended_roles) ? result.recommended_roles : [];
+  const missingKeywords = Array.isArray(result?.missing_keywords) ? result.missing_keywords : [];
+
   const buildReportText = () => {
     if (!result) return "";
     const fmtList = (arr) =>
       Array.isArray(arr) && arr.length ? arr.map((x) => `- ${x}`).join("\n") : "- None";
 
+    const rolesText = recommendedRoles.length
+      ? recommendedRoles
+          .map((r) => {
+            const skills = Array.isArray(r.matched_skills) && r.matched_skills.length
+              ? ` (Skills: ${r.matched_skills.join(", ")})`
+              : "";
+            return `- **${r.role}**${skills}: ${r.match_reason}`;
+          })
+          .join("\n")
+      : "- None";
+
     return [
       `# AI Resume Analysis Report`,
       fileName ? `File: ${fileName}` : "",
       `ATS Match Score: ${score}/100 (${scoreMeta.label})`,
+      `\n## Recommended Job Roles\n${rolesText}`,
       `\n## Strengths\n${fmtList(result.strengths)}`,
       `\n## Weaknesses\n${fmtList(result.weaknesses)}`,
       `\n## Missing Keywords\n${fmtList(result.missing_keywords)}`,
@@ -176,11 +192,8 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const missingKeywords = Array.isArray(result?.missing_keywords) ? result.missing_keywords : [];
-
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#060d1f] via-[#091329] to-[#060c1a] text-slate-100">
-      {/* Deep Navy Sticky Header */}
       <header className="bg-[#060d1f]/90 backdrop-blur border-b border-blue-900/60 sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -192,7 +205,7 @@ export default function App() {
                 Resume <span className="text-sky-400">Analyser</span>
               </h1>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                ATS Score, Keyword Gap &amp; Actionable Edits
+                ATS Score, Role Fit, Keyword Gap &amp; Actionable Edits
               </p>
             </div>
           </div>
@@ -320,6 +333,64 @@ export default function App() {
                 </button>
               </div>
             </div>
+
+            {/* Skill-Based Recommended Job Roles Section */}
+            {(activeTab === "all" || activeTab === "roles") && recommendedRoles.length > 0 && (
+              <div className="bg-[#0b152d]/95 p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-900/60 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-white">Recommended Job Roles</h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Roles matched to skills and experience found in your resume
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30">
+                    {recommendedRoles.length} Roles
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {recommendedRoles.map((item, idx) => {
+                    const skills = Array.isArray(item.matched_skills) ? item.matched_skills : [];
+                    return (
+                      <div
+                        key={idx}
+                        className="bg-[#081022]/90 p-4 rounded-xl border border-blue-800/60 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <h4 className="text-sm font-bold text-sky-300">{item.role}</h4>
+                            <button
+                              type="button"
+                              onClick={() => copyText(item.role, `role-${idx}`)}
+                              className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#102045] hover:bg-[#172d61] text-sky-200 border border-blue-700/40 transition cursor-pointer shrink-0"
+                            >
+                              {copiedKey === `role-${idx}` ? "Copied" : "Copy"}
+                            </button>
+                          </div>
+                          <p className="text-xs text-slate-300 leading-relaxed">
+                            {item.match_reason}
+                          </p>
+                        </div>
+
+                        {skills.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {skills.map((skill, sIdx) => (
+                              <span
+                                key={sIdx}
+                                className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-blue-950/90 text-sky-200 border border-blue-700/40"
+                              >
+                                {skill}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Interactive Keyword Chips */}
             {missingKeywords.length > 0 && (

@@ -484,6 +484,7 @@ export default function App() {
       });
       setResult(response.data);
       addHistoryRecord(file.name, jobDescription, response.data);
+      setLoading(false);
     } catch (err) {
       const apiDetail = err?.response?.data?.detail;
       if (apiDetail) {
@@ -493,10 +494,11 @@ export default function App() {
       } else {
         setErrorMsg("Could not reach the backend server. Check VITE_API_URL and Render status.");
       }
-    } finally {
       setLoading(false);
     }
   };
+
+  const isAnalyzingUntilOutput = loading || (Boolean(file) && !result && !errorMsg && false);
 
   const handleAutoCreateResume = async (e) => {
     e?.preventDefault();
@@ -1306,18 +1308,36 @@ export default function App() {
 
           <button
             type="submit"
-            disabled={loading}
-            className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-blue-950/70 transition cursor-pointer"
+            disabled={isAnalyzingUntilOutput}
+            className={`relative overflow-hidden w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-blue-600 via-sky-500 to-blue-600 hover:from-blue-500 hover:to-sky-400 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-blue-950/70 transition cursor-pointer ${
+              isAnalyzingUntilOutput ? "analyze-btn-active ring-2 ring-sky-300/70" : ""
+            }`}
           >
-            {loading
-              ? "Analyzing resume... (Free backend may take ~30s to wake up)"
-              : "Analyze Resume"}
+            {isAnalyzingUntilOutput && (
+              <span
+                aria-hidden="true"
+                className="analyze-btn-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent"
+              />
+            )}
+
+            <span className="relative z-10 flex items-center justify-center gap-2.5">
+              {isAnalyzingUntilOutput && (
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-4 rounded-full border-2 border-white/80 border-t-transparent animate-spin shrink-0"
+                />
+              )}
+              <span>
+                {isAnalyzingUntilOutput
+                  ? "Analyzing resume... Waiting for output (Render free tier may take ~30s)"
+                  : "Analyze Resume"}
+              </span>
+            </span>
           </button>
         </form>
 
         {result && (
           <section id="results-section" className="space-y-6 animate-fade-in scroll-mt-20">
-            {/* Animated Round Circle ATS Score Card */}
             <div className="bg-[#0b152d]/85 backdrop-blur-md p-5 sm:p-6 rounded-2xl shadow-xl border border-blue-800/50">
               <div className="flex flex-col sm:flex-row items-center justify-between gap-5">
                 <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
